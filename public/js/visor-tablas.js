@@ -27,7 +27,7 @@ export function monta(V) {
   const VARIOS = '\u0003', AUTOMATICA = () => ({ id: '', nombre: 'Tabla automática', nota: '', pestanas: [], grupos: [{ tipo: 'dim', dim: 'cat' }, { tipo: 'dim', dim: 'fam' }, { tipo: 'dim', dim: 'tip' }], cantidades: [], __auto: true });
   let VISTA = '', vigia = null;
   const izqAcople = () => { const c = document.querySelector('.carril'); return c ? Math.round(c.getBoundingClientRect().right) : 196; };
-  const anchoDe = (vista) => { let a = 0; try { a = Number(localStorage.getItem('cde.tp.ancho.' + vista)) || 0; } catch (e) {} const izq = izqAcople(), tope = Math.max(320, innerWidth - izq - 160); if (!a) a = vista === 'tabla' ? Math.min(1100, Math.max(560, innerWidth - izq - 380)) : vista === 'editor' ? 480 : 350; return Math.max(300, Math.min(a, tope)); };
+  const anchoDe = (vista) => { let a = 0; try { a = Number(localStorage.getItem('cde.tp.ancho.' + vista)) || 0; } catch (e) {} const izq = izqAcople(), tope = Math.max(320, innerWidth - izq - 160); if (!a) a = vista === 'tabla' || vista === 'lookahead' ? Math.min(1100, Math.max(560, innerWidth - izq - 380)) : vista === 'editor' ? 480 : 350; return Math.max(300, Math.min(a, tope)); };
   const ponAncho = (a) => { const p = $('panel'); if (!p) return; p.style.width = a + 'px'; document.documentElement.style.setProperty('--tp-izq', izqAcople() + 'px'); document.documentElement.style.setProperty('--tp-ancho', a + 'px'); };
   const limpiaCab = () => { const x = document.getElementById('tpCab'); if (x) x.remove(); };
   const suelta = () => { limpiaCab(); const p = $('panel'); if (p) { p.classList.remove('acoplado'); p.style.width = ''; } document.body.classList.remove('con-acople', 'tp-sin-menu'); VISTA = ''; if (vigia) { vigia.disconnect(); vigia = null; } };
@@ -354,7 +354,7 @@ export function monta(V) {
     w.querySelector('#tvXls').onclick = async (ev) => {
       const b = ev.currentTarget; b.disabled = true;
       try {
-        const m = await import('./excel-anin.js?v=347'); let logo = null; try { const r = await fetch('img/anin-logo.png'); if (r.ok) logo = new Uint8Array(await r.arrayBuffer()); } catch (e) {}
+        const m = await import('./excel-anin.js?v=350'); let logo = null; try { const r = await fetch('img/anin-logo.png'); if (r.ok) logo = new Uint8Array(await r.arrayBuffer()); } catch (e) {}
         const sel = document.querySelector('.vtop select'), modelo = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : '', pry = document.querySelector('.vtop .pastilla'), quien = document.querySelector('.vtop .quien span:last-child'), fs = filtrosTxt(); let conElem = true;
         if (A.n > TOPE_ELEM) { conElem = false; if (!confirm('Lo que hay en la tabla suma ' + num(A.n) + ' elementos. El Excel lleva el detalle elemento por elemento hasta ' + num(TOPE_ELEM) + '.\n\nAceptar: exportar todos los niveles (y solo los elementos que ya abriste).\nCancelar: volver a la tabla para filtrar por modelo, categoría, familia, sector o búsqueda y exportar con todos sus elementos.')) { b.disabled = false; return; } }
         const rot = b.textContent; if (conElem) { try { await traeElementos((h, n) => { b.textContent = 'Excel · ' + num(h) + ' de ' + num(n) + ' elementos…'; }); } finally { b.textContent = rot; } }
@@ -368,5 +368,5 @@ export function monta(V) {
     pinta();
   }
   V.alCargarModelo.push(() => { T.params = null; });
-  V.tablas = { abre, edita, T };
+  V.tablas = { abre, edita, T, acopla, eligeParam, parametros };   /* v0.35.0: el módulo Lookahead 4D reutiliza el acople, el selector de parámetros y la lista de parámetros */
 }
