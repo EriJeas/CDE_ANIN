@@ -334,7 +334,7 @@ function pasaDesdeForma(vid, x, detalle) {
       if (m.ok) { P.ifr.remove(); FPASO = null; caja.classList.remove('lado'); if (vid === VID) { const l = LISTA.find(z => z.vid === vid); if (l) { l.indice = { estado: 'listo', geometria: true, elementos: m.elementos }; l.geometria = true; } cargaModelo(); } return; }
       for (const k of Object.keys(pasos)) if (pasos[k].e === 'va') pasos[k].e = 'mal';
       const que = m.status === 403 ? 'Tu nivel de acceso no permite prepararlo: pídeselo a un autor del proyecto.' : m.codigo === 'forma-sin-conexion' || m.status === 401 ? 'Conecta tu cuenta de Autodesk: Integración con otros CDE → Autodesk Forma → Conectar.' : m.error;
-      pinta('<div style="margin-top:8px;color:#e8a49a">' + esc(que) + '</div><button id="fpOtra" class="mini" style="margin-top:8px">Intentar de nuevo</button>');
+      pinta('<div style="margin-top:8px;color:var(--rojo)">' + esc(que) + '</div><button id="fpOtra" class="mini" style="margin-top:8px">Intentar de nuevo</button>');
       $('fpOtra').onclick = () => { paraFormaPaso(); pasaDesdeForma(vid, x); };
     }
   };
@@ -701,7 +701,7 @@ function pintaPartes() {
       c.querySelectorAll('[data-n]').forEach(i => { i.checked = marc.has(Number(i.dataset.n)); });
       c.querySelectorAll('[data-g]').forEach(i => { const l = grupos.get(i.dataset.g), k = l.filter(x => marc.has(x.n)).length; i.checked = k === l.length; i.indeterminate = k > 0 && k < l.length; });
       const t = tri([...marc]), pasa = t > PRESUP();
-      c.querySelector('#ptSuma').innerHTML = '<b>' + marc.size + '</b> partes · <b>' + num(t) + '</b> triángulos (' + Math.round(100 * t / Math.max(1, P.total.triangulos)) + ' % del modelo)' + (pasa ? '<br><span style="color:#f0cf7a">Pasa del presupuesto de este equipo: puede ir lento o cerrar la pestaña.</span>' : '');
+      c.querySelector('#ptSuma').innerHTML = '<b>' + marc.size + '</b> partes · <b>' + num(t) + '</b> triángulos (' + Math.round(100 * t / Math.max(1, P.total.triangulos)) + ' % del modelo)' + (pasa ? '<br><span style="color:var(--ambar)">Pasa del presupuesto de este equipo: puede ir lento o cerrar la pestaña.</span>' : '');
       c.querySelector('#ptCarga').disabled = !marc.size;
     };
     c.querySelectorAll('[data-n]').forEach(i => i.onchange = () => { const n = Number(i.dataset.n); if (i.checked) marc.add(n); else marc.delete(n); refresca(); });
@@ -1105,7 +1105,7 @@ const V = { trozosDe,
   alRecalcular: [], alPintarFiltros: [], alAbrirFiltros: [], anadeFiltro, quitaFiltro, pintaFiltros, pintaEstadoFiltros, get MODULO() { return MODULO; }, get OCULTOS() { return OCULTOS; }, COLOR_SEL, srgbLin
 };
 V.pintaFidelidad = pintaFidelidad; V.partes = () => PARTES; window.VISOR = V; window.V = V;   // para depurar desde la consola del navegador y para visor-puente.js
-import('./visor-modulos.js?v=293').then(m => m.monta(V)).catch(e => console.error('visor-modulos', e));
-import('./visor-ambientes.js').then(m => m.monta(V)).catch(e => console.error('visor-ambientes', e));
+import('./visor-modulos.js?v=330').then(m => m.monta(V)).catch(e => console.error('visor-modulos', e));
+import('./visor-ambientes.js?v=330').then(m => m.monta(V)).catch(e => console.error('visor-ambientes', e));
 
 if (!PID) $('estadoCarga').textContent = 'Falta el proyecto (?pid=).'; else cargaLista().catch(e => { $('estadoCarga').textContent = e.message; });

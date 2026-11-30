@@ -101,15 +101,31 @@ export function monta(V) {
     if (!t) return; if (!V.EL) { alert('Abre un modelo primero.'); return; }
     const w = ventana(t.nombre, '<div class="tpv"><div class="filab" style="margin:0 0 6px"><input id="tvQ" placeholder="Buscar partida, código…" style="max-width:240px"><button id="tvExp">Expandir todo</button><button id="tvCon">Contraer</button><button id="tvIds" title="Muestra los identificadores de los elementos de la fila elegida">IDs</button><button id="tvSin" title="Aísla los elementos que no tienen valor en alguno de los parámetros de la tabla">Sin valor</button><button id="tvTodo">Ver todo el modelo</button><span style="flex:1"></span><button id="tvCsv">CSV</button><button id="tvXls">Excel</button></div>' +
       '<div id="tvPes"></div><div class="tpcuerpo"><table id="tvTabla" class="tptabla"></table></div><div class="pista" id="tvPie" style="margin-top:4px">⏳ Calculando la tabla sobre el modelo…</div><div id="tvIdsCaja" class="tpids oculto"></div></div>', { x: Math.max(220, innerWidth - 900), y: 70, ancho: Math.min(860, innerWidth - 240), alto: Math.min(640, innerHeight - 90) });
-    let R; try { R = await api('/api/modelos/' + PID + '/' + V.VID + '/tabla-planificacion', { json: { pestanas: pesDe(t), grupos: t.grupos, cantidades: t.cantidades } }); }
-    catch (e) { w.querySelector('#tvPie').innerHTML = '<span style="color:#e07a6a">No se pudo calcular: ' + esc(e.message) + '</span>'; return; }
+    /* v0.33.0 · el cálculo va por pasos: el servidor devuelve un número de trabajo y aquí se pregunta cada segundo en qué fase va; la tabla
+       calculada queda guardada junto al índice, así la próxima vez llega al momento */
+    const pie = w.querySelector('#tvPie'), base0 = '/api/modelos/' + PID + '/' + V.VID + '/tabla-planificacion', vivo = () => document.body.contains(w);
+    let R; try {
+      R = await api(base0, { json: { pestanas: pesDe(t), grupos: t.grupos, cantidades: t.cantidades, porPasos: true, rehacer: !!t.__rehacer } });
+      const trabajo = R && R.trabajo, t0 = Date.now(); let fallos = 0;
+      while (trabajo && vivo()) {
+        await new Promise(r => setTimeout(r, 1000));
+        let e; try { e = await api(base0 + '/' + trabajo, { fresco: true }); fallos = 0; } catch (x) { if (x && x.status && x.status !== 502 && x.status !== 503 && x.status !== 504) throw x; if (++fallos > 20) throw x; continue; }
+        if (e && e.hojas) { R = e; break; }
+        const seg = Math.round((Date.now() - t0) / 1000);
+        pie.textContent = '⏳ ' + (e.estado === 'cola' ? 'En cola: el servidor está atendiendo otra consulta del índice' : (e.fase || 'Calculando la tabla sobre el modelo…')) + ' · ' + seg + ' s';
+      }
+      if (!vivo()) return;
+    } catch (e) { pie.innerHTML = '<span class="tpmal">No se pudo calcular: ' + esc(e.message) + '</span> <button id="tvReint">Reintentar</button>'; const b = w.querySelector('#tvReint'); if (b) b.onclick = () => { const c = w.closest('.ventana') && w.closest('.ventana').querySelector('.vcerrar, .cerrar'); if (c) c.click(); abre(t); }; return; }
+    if (!R || !Array.isArray(R.hojas)) { pie.innerHTML = '<span class="tpmal">El servidor no devolvió la tabla.</span>'; return; }
+    if (!R.total) { pie.innerHTML = '<span class="tpmal">El índice de este modelo no tiene elementos: no hay nada que agrupar.</span>'; return; }
     const nq = t.cantidades.length, PES = pesDe(t), nP = Math.min(PES.length, R.nPestanas != null ? R.nPestanas : (R.conPestanas ? 1 : 0)), conP = nP > 0;
     const ordenTxt = (a, b) => String(a).localeCompare(String(b), 'es', { numeric: true });
     // cada parámetro de pestañas es una fila; los valores de una fila dependen de lo elegido en las anteriores. TODOS = sin elegir en esa fila.
     const TODOS = '\u0002todos', S = { pes: new Array(nP).fill(TODOS), abiertos: new Set(), q: '', sel: null, ids: false };
     const pasa = (h, hasta) => { for (let j = 0; j < hasta; j++) if (S.pes[j] !== TODOS && h.k[j] !== S.pes[j]) return false; return true; };
     const valoresFila = (j) => [...new Set(R.hojas.filter(h => pasa(h, j)).map(h => h.k[j]))].sort(ordenTxt);
-    if (conP) S.pes[0] = valoresFila(0)[0];
+    const MUCHAS = 14;   /* con más valores que estos, la fila de pestañas es una lista desplegable (un parámetro como la partida trae cientos) */
+    if (conP) { const v0 = valoresFila(0); if (v0.length <= MUCHAS) S.pes[0] = v0.find(x => x) != null ? v0.find(x => x) : v0[0]; }
     // el árbol de una pestaña: nodos { k: etiqueta, ruta, n, q[], es[], hijos: Map }
     const arbolDe = (pes) => {
       const raiz = { hijos: new Map(), n: 0, q: new Array(nq).fill(0), es: [] };
@@ -136,9 +152,17 @@ export function monta(V) {
       w.querySelector('#tvTabla').innerHTML = '<tr><th>' + esc(t.grupos.map(corto).join(' › ')) + '</th><th>Nivel de la tabla</th><th>Elementos</th>' + t.cantidades.map(c => '<th>' + esc(c.etiqueta || corto(c.campo)) + '</th><th>Unidad</th>').join('') + '</tr>' + filas +
         '<tr class="tptotal"><td>Total' + (conP && etPes() ? ' · ' + esc(etPes()) : '') + '</td><td></td><td class="num">' + num(A.n) + '</td>' + A.q.map((v, j) => '<td class="num">' + f2(v) + '</td><td class="pista">' + esc((R.unidades[j] || [])[0] || '') + '</td>').join('') + '</tr>';
       let hp = ''; const filasPes = [];
-      for (let j = 0; j < nP; j++) { const vs = valoresFila(j); if (S.pes[j] !== TODOS && !vs.includes(S.pes[j])) S.pes[j] = TODOS; filasPes.push(vs); hp += '<div class="tppes"><span class="pista tppest">' + esc(corto(PES[j])) + '</span><button data-f="' + j + '" data-p="-1"' + (S.pes[j] === TODOS ? ' class="activa"' : '') + '>Todos</button>' + vs.map((p, i) => '<button data-f="' + j + '" data-p="' + i + '"' + (p === S.pes[j] ? ' class="activa"' : '') + ' title="' + esc(corto(PES[j]) + ': ' + (p || '(sin valor)')) + '">' + esc(p || '(sin valor)') + '</button>').join('') + '</div>'; }
+      const cuenta = (j) => { const m = new Map(); for (const h of R.hojas) if (pasa(h, j)) m.set(h.k[j], (m.get(h.k[j]) || 0) + h.n); return m; };
+      for (let j = 0; j < nP; j++) {
+        const vs = valoresFila(j); if (S.pes[j] !== TODOS && !vs.includes(S.pes[j])) S.pes[j] = TODOS; filasPes.push(vs);
+        const rot = '<span class="pista tppest" title="' + esc(nombreCampo(PES[j])) + '">' + esc(corto(PES[j])) + '</span>';
+        if (vs.length > MUCHAS) { const n = cuenta(j); hp += '<div class="tppes">' + rot + '<select data-fs="' + j + '" title="' + esc(corto(PES[j])) + ': ' + num(vs.length) + ' valores"><option value="-1">Todos (' + num(vs.length) + ' valores)</option>' + vs.map((p, i) => '<option value="' + i + '"' + (p === S.pes[j] ? ' selected' : '') + '>' + esc(p || '(sin valor)') + ' · ' + num(n.get(p) || 0) + '</option>').join('') + '</select></div>'; }
+        else hp += '<div class="tppes">' + rot + '<button data-f="' + j + '" data-p="-1"' + (S.pes[j] === TODOS ? ' class="activa"' : '') + '>Todos</button>' + vs.map((p, i) => '<button data-f="' + j + '" data-p="' + i + '"' + (p === S.pes[j] ? ' class="activa"' : '') + ' title="' + esc(corto(PES[j]) + ': ' + (p || '(sin valor)')) + '">' + esc(p || '(sin valor)') + '</button>').join('') + '</div>';
+      }
       w.querySelector('#tvPes').innerHTML = hp;
-      w.querySelectorAll('#tvPes button').forEach(b => b.onclick = () => { const j = +b.dataset.f, i = +b.dataset.p; S.pes[j] = i < 0 ? TODOS : filasPes[j][i]; S.sel = null; A = arbolDe(); pinta(); });
+      const elige = (j, i) => { S.pes[j] = i < 0 ? TODOS : filasPes[j][i]; S.sel = null; A = arbolDe(); pinta(); };
+      w.querySelectorAll('#tvPes button').forEach(b => b.onclick = () => elige(+b.dataset.f, +b.dataset.p));
+      w.querySelectorAll('#tvPes select').forEach(c => c.onchange = () => elige(+c.dataset.fs, +c.value));
       w.querySelectorAll('tr[data-r]').forEach(tr => tr.onclick = (ev) => {
         const x = porRuta.get(tr.dataset.r); if (!x) return;
         if (ev.target.classList.contains('tpmas') && x.hijos.size) { if (S.abiertos.has(x.ruta)) S.abiertos.delete(x.ruta); else S.abiertos.add(x.ruta); pinta(); return; }
@@ -146,7 +170,7 @@ export function monta(V) {
         V.muestraSolo(esDe(x), true); pinta(); pintaIds();
       });
       const mal = R.unidades.map((u, j) => u.length > 1 ? (t.cantidades[j].etiqueta || corto(t.cantidades[j].campo)) + ' mezcla unidades (' + u.join(', ') + ')' : '').filter(Boolean);
-      w.querySelector('#tvPie').innerHTML = num(R.total) + ' elementos del modelo' + (conP ? ' · ' + num(A.n) + ' en lo elegido' : '') + (R.sinValor ? ' · <b>' + num(R.sinValor) + '</b> sin valor en algún parámetro (botón «Sin valor»)' : '') + (R.faltan.length ? ' · <span style="color:#f0b640">este modelo no tiene: ' + esc(R.faltan.map(n => n.replace(/^.*\/\s*/, '')).join(', ')) + '</span>' : '') + (mal.length ? ' · <span style="color:#f0b640">' + esc(mal.join('; ')) + '</span>' : '') + ' · clic en una fila aísla sus elementos';
+      w.querySelector('#tvPie').innerHTML = num(R.total) + ' elementos del modelo' + (conP ? ' · ' + num(A.n) + ' en lo elegido' : '') + (R.sinValor ? ' · <b>' + num(R.sinValor) + '</b> sin valor en algún parámetro (botón «Sin valor»)' : '') + (R.faltan.length ? ' · <span style="color:#f0b640">este modelo no tiene: ' + esc(R.faltan.map(n => n.replace(/^.*\/\s*/, '')).join(', ')) + '</span>' : '') + (mal.length ? ' · <span class="tpaviso">' + esc(mal.join('; ')) + '</span>' : '') + ' · clic en una fila aísla sus elementos' + (R.ms != null ? ' · <span title="La tabla calculada queda guardada junto al índice del modelo: la próxima vez se abre al momento">calculada en ' + (R.ms < 1000 ? 'menos de 1' : String(Math.round(R.ms / 1000))) + ' s</span>' : '');
     };
     const pintaIds = () => { const c = w.querySelector('#tvIdsCaja'); c.classList.toggle('oculto', !S.ids); if (!S.ids) return; const x = S.sel && porRuta.get(S.sel); if (!x) { c.textContent = 'Elige una fila para ver los identificadores de sus elementos.'; return; } const es = [...esDe(x)]; c.innerHTML = '<b>' + esc(x.k || '(sin valor)') + '</b> · ' + num(es.length) + ' elemento(s): <span class="mono">' + es.slice(0, 400).join('; ') + (es.length > 400 ? ' …' : '') + '</span>'; };
     const todas = (x, out) => { for (const h of orden(x.hijos)) { out.push(h); todas(h, out); } return out; };

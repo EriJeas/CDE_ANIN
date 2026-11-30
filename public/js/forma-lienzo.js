@@ -95,6 +95,8 @@
     /** Oculta además estos ids (los ambientes mientras no se pidan), sin tocar lo aislado. */
     ocultaAparte(ids) { if (!visor || !modelo) return; if (L._aparte && L._aparte.length) visor.show(L._aparte, modelo); L._aparte = ids || []; if (L._aparte.length) visor.hide(L._aparte, modelo); },
     fantasma(si) { if (visor) visor.setGhosting(!!si); },
+    /** v0.33.0 · la barra de herramientas del visualizador de Autodesk sigue el modo claro u oscuro del CDE. */
+    tema(oscuro) { L._oscuro = !!oscuro; try { if (visor && visor.setTheme) visor.setTheme(oscuro ? 'dark-theme' : 'light-theme'); } catch (e) {} },
     /** pares: [[id, [r, g, b] en sRGB 0..1], …]. Sustituye los colores anteriores. Por tandas, para no congelar la página con cientos de miles. */
     async colores(pares) {
       if (!visor || !modelo) return; const mia = ++tanda; visor.clearThemingColors(modelo);

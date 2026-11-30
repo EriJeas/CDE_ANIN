@@ -34,6 +34,7 @@
 
   // ---------- estado ----------
   let LZ = null;       // window.LIENZO del marco (visualizador de Autodesk)
+  if (window.VTEMA) VTEMA.alCambiar((t) => { try { if (LZ && LZ.tema) LZ.tema(t === 'oscuro'); } catch (e) {} });
   let I = null;        // correspondencia de ids { v1, v2 }
   let G = null;        // { elem: [{ e }], porE, nElem }: los elementos del índice (sin geometría propia: la dibuja Autodesk)
   let EL = null;       // { columnas, diccionarios, idx }
@@ -98,12 +99,13 @@
     if (!INFO.indice) { await preparaIndice(); INFO = await api(F + '/modelos/' + encodeURIComponent(VID) + '/visor-forma'); }
     caja.classList.remove('lado'); caja.textContent = 'Abriendo el visualizador de Autodesk…';
     const ifr = document.createElement('iframe'); ifr.id = 'lienzoForma'; ifr.title = 'Visualizador de Autodesk';
-    await new Promise((ok, mal) => { ifr.onload = ok; ifr.onerror = () => mal(new Error('No se pudo abrir el lienzo.')); ifr.src = 'forma-lienzo.html?v=321'; document.body.appendChild(ifr); });
+    await new Promise((ok, mal) => { ifr.onload = ok; ifr.onerror = () => mal(new Error('No se pudo abrir el lienzo.')); ifr.src = 'forma-lienzo.html?v=330'; document.body.appendChild(ifr); });
     LZ = ifr.contentWindow.LIENZO; if (!LZ) throw new Error('El lienzo no se inició.');
     LZ.alGeometria = () => { GEO = 1; pintaCifras(); };
     LZ.alAvance = (p) => { if (GEO < 1) { GEO = Math.min(0.99, p); pintaCifras(); } if (!caja.classList.contains('oculto') && caja.dataset.fase === 'geo') caja.textContent = 'Autodesk entrega la geometría… ' + Math.round(p * 100) + ' %'; };
     caja.dataset.fase = 'geo'; caja.textContent = 'Autodesk entrega el modelo…';
     const r = await LZ.abre({ urn: INFO.urn, region: INFO.region });
+    try { if (LZ.tema && window.VTEMA) LZ.tema(VTEMA.lee() === 'oscuro'); } catch (e) {}
     try { if (LZ.modelo && LZ.modelo.isLoadDone && LZ.modelo.isLoadDone()) GEO = 1; } catch (e) {}
     caja.dataset.fase = ''; caja.textContent = 'Leyendo el índice del CDE…';
     if (INFO.indice) { try { EL = await api('/api/modelos/' + PID + '/' + VID + '/elementos'); EL.idx = new Map(EL.columnas.e.map((e, i) => [e, i])); } catch (e) { EL = null; } }
@@ -147,7 +149,7 @@
   }
   // v0.28.1 · mientras Autodesk sigue entregando geometría (las líneas y los vidrios llegan al final) la cabecera lo dice: el modelo aún no está completo
   let CIFRAS = '', GEO = 0;
-  function pintaCifras() { const c = $('cifras'); if (!c) return; c.innerHTML = (GEO < 1 ? '<b style="color:#f0b640">⏳ Autodesk sigue entregando geometría… ' + Math.round(GEO * 100) + ' %</b> · ' : '<span style="color:#8fd18f">✓ geometría completa</span> · ') + esc(CIFRAS); }
+  function pintaCifras() { const c = $('cifras'); if (!c) return; c.innerHTML = (GEO < 1 ? '<b style="color:var(--ambar)">⏳ Autodesk sigue entregando geometría… ' + Math.round(GEO * 100) + ' %</b> · ' : '<span style="color:var(--verde)">✓ geometría completa</span> · ') + esc(CIFRAS); c.title = c.textContent; }
   /** v0.28.1 · De las piezas de la muestra sin elemento: su cadena de antecesores y lo que el índice dice de cada uno (texto para copiar). */
   async function diagnosticoVinculo() {
     const cad = VINC.sinIds.slice(0, 10).map(d => { const c = []; let p = d; for (let k = 0; k < 9 && p > 0; k++) { c.push([p, I.v1(p), LZ.nombreDe(p).slice(0, 36)]); p = LZ.padreDe(p); } return c; });
@@ -517,13 +519,13 @@
   };
   window.VISOR = V; window.V = V;
   // Inventario, Planos (PDF) y Conjuntos e interferencias: los de visor-modulos.js. Comparar versiones dibuja la otra versión con la geometría propia: queda con el aviso.
-  import('./visor-modulos.js?v=321').then(m => { const antes = { conjuntos: MODULOS.conjuntos, comparar: MODULOS.comparar }; m.monta(V); const cj = MODULOS.conjuntos, cv = MODULOS.comparar; MODULOS.conjuntos = () => conGeometria('Conjuntos', cj); MODULOS.comparar = () => conGeometria('Comparar versiones', cv); })   // v0.29.3: Conjuntos e interferencias, el de visor-modulos.js, con las cajas y triángulos del visualizador.catch(e => console.error('visor-modulos', e));
+  import('./visor-modulos.js?v=330').then(m => { const antes = { conjuntos: MODULOS.conjuntos, comparar: MODULOS.comparar }; m.monta(V); const cj = MODULOS.conjuntos, cv = MODULOS.comparar; MODULOS.conjuntos = () => conGeometria('Conjuntos', cj); MODULOS.comparar = () => conGeometria('Comparar versiones', cv); })   // v0.29.3: Conjuntos e interferencias, el de visor-modulos.js, con las cajas y triángulos del visualizador.catch(e => console.error('visor-modulos', e));
 
   // v0.30.0 · Niveles / Ambientes y Flujos hospitalarios: los de visor-ambientes.js, tal cual, con las cajas, triángulos, rutas y cortes del visualizador
-  import('./visor-ambientes.js?v=321').then(m => { m.monta(V); const am = MODULOS.ambientes, fl = MODULOS.flujos; MODULOS.ambientes = () => conGeometria('Niveles / Ambientes', am); MODULOS.flujos = () => conGeometria('Flujos hospitalarios', fl); }).catch(e => console.error('visor-ambientes', e));
+  import('./visor-ambientes.js?v=330').then(m => { m.monta(V); const am = MODULOS.ambientes, fl = MODULOS.flujos; MODULOS.ambientes = () => conGeometria('Niveles / Ambientes', am); MODULOS.flujos = () => conGeometria('Flujos hospitalarios', fl); }).catch(e => console.error('visor-ambientes', e));
 
   // v0.32.0 · Tablas de planificación (metrados por agrupación de parámetros, guardadas en el proyecto)
-  import('./visor-tablas.js?v=321').then(m => m.monta(V)).catch(e => console.error('visor-tablas', e));
+  import('./visor-tablas.js?v=330').then(m => m.monta(V)).catch(e => console.error('visor-tablas', e));
 
   cargaLista().catch(e => { $('estadoCarga').textContent = 'No se pudo cargar: ' + e.message; });
 })();

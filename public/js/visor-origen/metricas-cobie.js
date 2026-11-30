@@ -304,7 +304,7 @@ function mbPinta(r) {
   const kpi = (v, t, sub) => '<div style="min-width:140px"><div style="font-size:22px;' +
     'font-weight:700">' + v + '</div><div class="hint">' + t + '</div>' +
     '<div class="hint" style="opacity:.7">' + sub + '</div></div>';
-  const caja = (tit, cuerpo) => '<div style="background:#141a20;border:1px solid #232c34;' +
+  const caja = (tit, cuerpo) => '<div style="background:var(--v-hundido);border:1px solid var(--borde);' +
     'border-radius:6px;padding:8px;margin-bottom:10px"><div class="hint" ' +
     'style="font-weight:600;margin-bottom:4px">' + tit + '</div>' + cuerpo + '</div>';
   const pctLoin = r.total ? Math.round(100 * r.completos / r.total) : 0;

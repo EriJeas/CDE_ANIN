@@ -1,5 +1,5 @@
 /* ORIGEN: estilos del Visor BIM Federado (public/main.css) para los modulos portados tal cual (Filtro con sectores, Sectores por fecha, Metricas BIM, COBie, Modelos/Planos). Las variables de su tema se mapean al tema del visor del CDE (negro/oro). */
-body.visor { --alto: #1c160e; --hondo: #0f0c08; --linea: #3a3122; --linea-s: #55482f; --tenue: #a39679; --etiqueta: #bfae88; --acento: #c8a24a; --acento-f: rgba(200,162,74,.14); --acento-b: rgba(200,162,74,.28); --acento-h: #e9d29a; --atencion: #e07a6a; --atencion-f: rgba(224,122,106,.14); --r-s: 3px; --r-m: 5px; --r-g: 8px; --sombra-g: 0 18px 50px rgba(0,0,0,.6); --ok: #7fc47f; --mal: #e07a6a; --dato: #ece2cc; }
+body.visor { --alto: var(--v-sup2); --hondo: var(--v-hundido); --linea: var(--borde); --linea-s: var(--azul3); --tenue: var(--suave); --etiqueta: var(--suave); --acento: var(--er-or); --acento-f: var(--azul2); --acento-b: var(--azul3); --acento-h: var(--er-orc); --atencion: var(--rojo); --atencion-f: var(--rojo2); --r-s: 4px; --r-m: 6px; --r-g: 8px; --sombra-g: var(--v-sombra); --ok: var(--verde); --mal: var(--rojo); --dato: var(--texto); }
 .hidden { display: none !important; }
 .sm{background:var(--acento-f);color:var(--texto);border:1px solid var(--linea-s);border-radius:5px;padding:4px 9px;cursor:pointer;font-size:11px}
 .sm:hover{background:var(--acento-b)}
@@ -9,7 +9,7 @@ body.visor { --alto: #1c160e; --hondo: #0f0c08; --linea: #3a3122; --linea-s: #55
 .flota{position:fixed;left:60px;top:70px;width:1120px;max-width:calc(100vw - 90px);
        height:660px;max-height:calc(100vh - 110px);z-index:70;background:var(--hondo);
        border:1px solid var(--linea-s);border-radius:10px;display:flex;flex-direction:column;
-       box-shadow:0 18px 50px rgba(0,0,0,.6);overflow:hidden}
+       box-shadow:var(--v-sombra);overflow:hidden}
 .flota.chico{width:400px;height:520px}
 .flota.hidden{display:none}
 .fbar{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;
@@ -28,15 +28,15 @@ body.visor { --alto: #1c160e; --hondo: #0f0c08; --linea: #3a3122; --linea-s: #55
 /* Controles --------------------------------------------------------------- */
 button,.tb,.sm{border-radius:var(--r-s);
   transition:background .12s ease,border-color .12s ease,color .12s ease}
-.tb.primary,.sm.primary{background:var(--acento);color:#08222A;font-weight:600;border-color:transparent}
+.tb.primary,.sm.primary{background:var(--acento);color:#fff;font-weight:600;border-color:transparent}
 .tb.primary:hover,.sm.primary:hover{background:var(--acento-h)}
 .flota{border-radius:var(--r-g);box-shadow:var(--sombra-g)}
 .sm.ico{padding:3px 8px;font-size:13px;line-height:1.2}
 /* Linea de tiempo por fechas en las tarjetas de filtro */
 .tlBox{padding:4px 2px 2px}
-.tlEnlace{font-size:10px;color:#3aa5b8;cursor:pointer;text-decoration:underline dotted}
+.tlEnlace{font-size:10px;color:var(--er-or);cursor:pointer;text-decoration:underline dotted}
 .tlFila{display:flex;align-items:center;gap:8px}
-.tlFila input[type=range]{flex:1;accent-color:#3aa5b8}
+.tlFila input[type=range]{flex:1;accent-color:var(--er-or)}
 .tlFecha{font-size:11px;color:var(--texto);min-width:76px;text-align:right}
 /* La fecha inicial va pegada al arranque de la barra y en tono menor: es la
    referencia fija, no el valor que el usuario mueve. */
@@ -76,7 +76,7 @@ button,.tb,.sm{border-radius:var(--r-s);
 .tstabla td b{color:var(--texto);font-weight:600}
 .tstabla td span{display:block;font-size:10px;color:var(--etiqueta)}
 .tstabla td.tsvacio{color:var(--linea);text-align:center}
-.tstabla th.tstot,.tstabla td.tstot{background:rgba(58,165,184,.07)}
+.tstabla th.tstot,.tstabla td.tstot{background:var(--azul2)}
 /* Tabla de sectores: mando de modo y vista por semanas */
 .tsmando{display:flex;gap:5px;align-items:center;margin-top:6px;flex-wrap:wrap}
 .tsmando .sm.on{background:var(--acento-f);border-color:var(--acento);color:var(--acento-h)}
@@ -84,7 +84,7 @@ button,.tb,.sm{border-radius:var(--r-s);
                 color:var(--texto);padding:4px 7px;font:11px inherit}
 .tstabla td.tssem{text-align:left;color:var(--texto);white-space:nowrap}
 .tstabla td.tssem .tsnada{display:block;font-size:10px;color:var(--atencion)}
-.tstabla tr.tsvacia td{color:var(--tenue);background:rgba(255,255,255,.02)}
+.tstabla tr.tsvacia td{color:var(--tenue);background:var(--v-hundido)}
 .tstabla td.tscero{color:var(--tenue);text-align:right}
 /* Sectores por fecha: columnas de partida y busqueda */
 .tstabla td.tscod{font-variant-numeric:tabular-nums;white-space:nowrap}
