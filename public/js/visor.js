@@ -763,6 +763,7 @@ $('pcerrar').onclick = cierraPanel;
 (function arrastrePanel() { const p = $('panel'), cab = $('pcab'); let a = null; cab.addEventListener('mousedown', (e) => { if (e.target.tagName === 'BUTTON') return; a = { x: e.clientX - p.offsetLeft, y: e.clientY - p.offsetTop }; e.preventDefault(); }); window.addEventListener('mousemove', (e) => { if (!a) return; p.style.left = Math.max(0, e.clientX - a.x) + 'px'; p.style.top = Math.max(48, e.clientY - a.y) + 'px'; }); window.addEventListener('mouseup', () => { a = null; }); })();
 const MODULOS = {};   // nombre -> (cuerpo) => void   (los de visor-modulos.js se registran al arrancar)
 function abreModulo(m, silencioso) {
+  if (m === 'elemento') { const p = $('panelEl'); if (!silencioso && !p.classList.contains('oculto')) p.classList.add('oculto'); else { muestraElem(); pintaElemento(); } return; }   /* no cambia el panel abierto */
   if (MODULO === m && !silencioso && !$('panel').classList.contains('oculto')) { cierraPanel(); return; }
   MODULO = m; document.querySelectorAll('.carril .mod').forEach(x => x.classList.toggle('activo', x.dataset.m === m));
   if (MODULOS[m]) MODULOS[m](); else panel(m, '<p class="pista">Este módulo aún no está disponible.</p>');
@@ -781,7 +782,11 @@ MODULOS.filtros = () => {
   if (EL) { pintaFiltros(); pintaEstadoFiltros(); pintaLeyenda(); }
   V.alAbrirFiltros.forEach(fn => { try { fn(c); } catch (e) { console.warn(e); } });
 };
-MODULOS.elemento = () => { panel('Elemento', '<div id="elemFicha" class="elemficha"></div>'); pintaElemento(); };
+/* v0.34.2 · la ficha del ELEMENTO tiene su propio panel, a la derecha: al seleccionar un elemento no reemplaza al panel que esté abierto (tablas, filtros…) */
+function muestraElem() { const p = $('panelEl'); if (!p.dataset.puesto) { p.style.left = Math.max(210, innerWidth - 372) + 'px'; p.dataset.puesto = '1'; } p.classList.remove('oculto'); }
+$('pcerrarEl').onclick = () => $('panelEl').classList.add('oculto');
+(function arrastreElem() { const p = $('panelEl'), cab = $('pcabEl'); let a = null; cab.addEventListener('mousedown', (e) => { if (e.target.tagName === 'BUTTON') return; a = { x: e.clientX - p.offsetLeft, y: e.clientY - p.offsetTop }; e.preventDefault(); const lz = $('lienzoForma'); if (lz) lz.style.pointerEvents = 'none'; }); window.addEventListener('mousemove', (e) => { if (!a) return; p.style.left = Math.max(0, Math.min(innerWidth - 80, e.clientX - a.x)) + 'px'; p.style.top = Math.max(48, e.clientY - a.y) + 'px'; }); window.addEventListener('mouseup', () => { if (!a) return; a = null; const lz = $('lienzoForma'); if (lz) lz.style.pointerEvents = ''; }); })();
+MODULOS.elemento = () => { muestraElem(); pintaElemento(); };
 MODULOS.ayuda = () => panel('Atajos', '<div class="grupo"><h4>Ratón</h4><p>Arrastrar: girar · Rueda: acercar hacia donde apunta el ratón · <b>Desplazar (paneo):</b> apretar la rueda (botón central) o el botón derecho y arrastrar, Shift + arrastrar, o activar <b>Mover</b> en la barra de abajo y arrastrar · Clic: seleccionar · Doble clic: acercar al elemento.</p></div><div class="grupo"><h4>Teclas</h4><p><b>Esc</b> quita la selección o cancela la medida · <b>Enter</b> cierra un área · <b>P</b> activa o quita Mover · <b>Flechas</b> desplazan la vista (con Shift, más) · <b>F</b> encuadra · <b>H</b> oculta la selección · <b>I</b> aísla · <b>T</b> muestra todo.</p></div><div class="grupo"><h4>Módulos</h4><p>Cada módulo del carril abre su panel (se arrastra por el título). Las ventanas grandes (inventario, planos, resultados) se mueven por su cabecera y se agrandan por la esquina o con ▢.</p></div>');
 
 // ---------- herramientas ----------
@@ -806,7 +811,7 @@ function selecciona(x, sinPanel) {
   if (x) pintaSeleccion(x, true); dibuja();
   for (const k of ['aislar', 'ocultar', 'incidencia']) herr(k).disabled = !x;
   if (x && EL && EL.idx.has(x.e)) { const i = EL.idx.get(x.e), D = EL.diccionarios, C = EL.columnas; SEL.nombre = C.nombre[i]; SEL.cat = D.cat[C.cat[i]]; SEL.niv = D.niv[C.niv[i]]; SEL.fam = D.fam[C.fam[i]]; SEL.tip = D.tip[C.tip[i]]; }
-  if (!sinPanel && x && MODULO !== 'elemento' && MODULO !== 'comparar' && MODULO !== 'conjuntos' && MODULO !== 'inventario') abreModulo('elemento', true);
+  if (!sinPanel && x) abreModulo('elemento', true);
   pintaElemento();
   V.alSeleccionar.forEach(f => { try { f(SEL); } catch (e) {} });
 }
@@ -1108,6 +1113,6 @@ V.pintaFidelidad = pintaFidelidad; V.partes = () => PARTES; window.VISOR = V; wi
 import('./visor-modulos.js?v=330').then(m => m.monta(V)).catch(e => console.error('visor-modulos', e));
 import('./visor-ambientes.js?v=330').then(m => m.monta(V)).catch(e => console.error('visor-ambientes', e));
 // v0.34.1 · Tablas de planificación también en este visor (modelos RVT, NWD o IFC subidos al CDE): el mismo módulo que en el Visor de Autodesk Forma
-import('./visor-tablas.js?v=341').then(m => m.monta(V)).catch(e => console.error('visor-tablas', e));
+import('./visor-tablas.js?v=342').then(m => m.monta(V)).catch(e => console.error('visor-tablas', e));
 
 if (!PID) $('estadoCarga').textContent = 'Falta el proyecto (?pid=).'; else cargaLista().catch(e => { $('estadoCarga').textContent = e.message; });

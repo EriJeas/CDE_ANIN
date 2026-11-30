@@ -10,7 +10,7 @@
 export function monta(V) {
   const { esc, api, num, panel, PID, DIMS } = V;
   const $ = (id) => document.getElementById(id);
-  const T = { tablas: null, puede: false, params: null, vidParams: '', sec: null, vidSec: '' };
+  const T = { tablas: null, puede: false, params: null, vidParams: '', sec: null, vidSec: '', conMenu: false };
   const descarga = (nombre, contenido, tipo) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([contenido], { type: tipo || 'text/csv;charset=utf-8' })); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
   const csvDe = (filas) => '﻿' + filas.map(f => f.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(';')).join('\r\n');
   const excel = (hojas, nombre) => { if (!window.XLSX) { alert('La librería de Excel no cargó; usa CSV.'); return; } const wb = XLSX.utils.book_new(); for (const [n, filas] of hojas) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(filas), n.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Hoja'); XLSX.writeFile(wb, nombre); };
@@ -31,11 +31,11 @@ export function monta(V) {
   const anchoDe = (vista) => { let a = 0; try { a = Number(localStorage.getItem('cde.tp.ancho.' + vista)) || 0; } catch (e) {} const izq = izqAcople(), tope = Math.max(320, innerWidth - izq - 160); if (!a) a = vista === 'tabla' ? Math.min(1100, Math.max(560, innerWidth - izq - 380)) : vista === 'editor' ? 480 : 350; return Math.max(300, Math.min(a, tope)); };
   const ponAncho = (a) => { const p = $('panel'); if (!p) return; p.style.width = a + 'px'; document.documentElement.style.setProperty('--tp-izq', izqAcople() + 'px'); document.documentElement.style.setProperty('--tp-ancho', a + 'px'); };
   const limpiaCab = () => { const x = document.getElementById('tpCab'); if (x) x.remove(); };
-  const suelta = () => { limpiaCab(); const p = $('panel'); if (p) { p.classList.remove('acoplado'); p.style.width = ''; } document.body.classList.remove('con-acople'); VISTA = ''; if (vigia) { vigia.disconnect(); vigia = null; } };
+  const suelta = () => { limpiaCab(); const p = $('panel'); if (p) { p.classList.remove('acoplado'); p.style.width = ''; } document.body.classList.remove('con-acople', 'tp-sin-menu'); VISTA = ''; if (vigia) { vigia.disconnect(); vigia = null; } };
   function acopla(vista, titulo, html) {
     if (vigia) { vigia.disconnect(); vigia = null; } limpiaCab();
     const c = panel(titulo, '<div class="tpacople" data-vista="' + vista + '">' + html + '</div>'), p = $('panel'); VISTA = vista;
-    p.classList.add('acoplado'); document.body.classList.add('con-acople'); ponAncho(anchoDe(vista));
+    p.classList.add('acoplado'); document.body.classList.add('con-acople'); document.body.classList.toggle('tp-sin-menu', vista === 'tabla' && !T.conMenu); ponAncho(anchoDe(vista));   /* v0.34.2: con la tabla abierta el menú se oculta para ganar ancho */
     if (!p.querySelector('.tpasa')) {
       const asa = document.createElement('div'); asa.className = 'tpasa'; asa.title = 'Arrastra para cambiar el ancho'; p.appendChild(asa);
       asa.addEventListener('mousedown', (e) => {
@@ -136,8 +136,9 @@ export function monta(V) {
       '<div id="tvPes"></div><div class="tpcuerpo"><table id="tvTabla" class="tptabla"></table></div><div class="pista" id="tvPie" style="margin-top:4px">⏳ Calculando la tabla sobre el modelo…</div><div id="tvIdsCaja" class="tpids oculto"></div></div>');
     /* v0.34.1 · «Sector/zona/bloque/ambiente», junto al título: los parámetros del modelo que guardan esa división; elegir uno lo pone como pestañas de la tabla */
     { const cab = document.createElement('span'); cab.id = 'tpCab'; const PES0 = pesDe(t), act = PES0.find(c => c.__sector);
-      cab.innerHTML = '<button id="tvSector" title="Busca en todo el modelo los parámetros que guardan el sector, la zona, el bloque o el ambiente (por el nombre del parámetro y por sus valores) y reparte la tabla por el que elijas">Sector/zona/bloque/ambiente' + (act ? ': ' + esc(corto(act)) : '') + '</button>';
+      cab.innerHTML = '<button id="tvMenu" title="Muestra u oculta el menú de la izquierda">☰ Menú</button><button id="tvSector" title="Busca en todo el modelo los parámetros que guardan el sector, la zona, el bloque o el ambiente (por el nombre del parámetro y por sus valores) y reparte la tabla por el que elijas">Sector/zona/bloque/ambiente' + (act ? ': ' + esc(corto(act)) : '') + '</button>';
       const tit = $('ptitulo'); if (tit && tit.parentNode) tit.parentNode.insertBefore(cab, tit.nextSibling);
+      cab.querySelector('#tvMenu').onclick = () => { T.conMenu = !T.conMenu; document.body.classList.toggle('tp-sin-menu', !T.conMenu); ponAncho(anchoDe('tabla')); };
       cab.querySelector('#tvSector').onclick = async (ev) => {
         const b = ev.currentTarget, r0 = b.getBoundingClientRect(), d = document.createElement('div'); d.className = 'selparam'; d.style.position = 'fixed'; d.style.left = Math.min(r0.left, innerWidth - 400) + 'px'; d.style.top = (r0.bottom + 4) + 'px'; d.style.zIndex = 200; d.style.width = '390px';
         d.innerHTML = '<div class="g">Sector / zona / bloque / ambiente</div><div class="lista"><div class="o pista">⏳ Buscando en los parámetros y en sus valores… La primera vez en un modelo grande puede tardar.</div></div>'; document.body.appendChild(d);
@@ -188,10 +189,12 @@ export function monta(V) {
     const MUCHAS = 14;   /* con más valores que estos, la fila de pestañas es una lista desplegable (un parámetro como la partida trae cientos) */
     if (conP) { const v0 = valoresFila(0); if (v0.length <= MUCHAS) S.pes[0] = v0.find(x => x) != null ? v0.find(x => x) : v0[0]; }
     // el árbol de una pestaña: nodos { k: etiqueta, ruta, n, q[], es[], hijos: Map }
+    /* v0.34.2 · lo que se escribe en «Buscar» filtra también las sumas y los totales: solo cuentan las hojas con ese texto en alguno de sus niveles */
+    const pasaQ = (ks) => { const q = S.q.trim().toLowerCase(); return !q || ks.some(k => String(k).toLowerCase().includes(q)); };
     const arbolDe = (pes) => {
       const raiz = { hijos: new Map(), n: 0, q: new Array(nq).fill(0), es: [], a: new Array(NA).fill(0), an: new Array(NA).fill(0) };
       for (const h of R.hojas) {
-        if (!pasa(h, nP)) continue; const ks = h.k.slice(nP); let nodo = raiz; nodo.n += h.n; for (let j = 0; j < nq; j++) nodo.q[j] += h.q[j]; junta(raiz, h);
+        if (!pasa(h, nP)) continue; const ks = h.k.slice(nP); if (!pasaQ(ks)) continue; let nodo = raiz; nodo.n += h.n; for (let j = 0; j < nq; j++) nodo.q[j] += h.q[j]; junta(raiz, h);
         ks.forEach((k, i) => { let x = nodo.hijos.get(k); if (!x) { x = { k, nivel: i, ruta: ks.slice(0, i + 1).join('\u0001'), hijos: new Map(), n: 0, q: new Array(nq).fill(0), hojas: [], a: new Array(NA).fill(0), an: new Array(NA).fill(0) }; nodo.hijos.set(k, x); } x.n += h.n; for (let j = 0; j < nq; j++) x.q[j] += h.q[j]; junta(x, h); x.hojas.push(h); nodo = x; });
       }
       return raiz;
@@ -220,9 +223,8 @@ export function monta(V) {
       return h; };
     const pinta = () => {
       const q = S.q.toLowerCase(); porRuta = new Map(); let filas = '';
-      const coincide = (x) => !q || String(x.k).toLowerCase().includes(q) || [...x.hijos.values()].some(coincide);
       const baja = (x) => {
-        if (!coincide(x)) return; porRuta.set(x.ruta, x);
+        porRuta.set(x.ruta, x);
         const hoja = !x.hijos.size, ab = S.abiertos.has(x.ruta) || (!!q && !hoja);
         filas += '<tr class="clic n' + Math.min(x.nivel, 5) + (S.sel === x.ruta ? ' sel' : '') + '" data-r="' + esc(x.ruta) + '"><td class="pista">' + esc(corto(t.grupos[x.nivel])) + '</td><td style="padding-left:' + (6 + x.nivel * 16) + 'px"><span class="tpmas" data-t="' + esc(x.ruta) + '">' + (ab ? '−' : '+') + '</span> ' + (x.k ? esc(x.k) : '<span class="pista">(sin valor)</span>') + '</td>' + celId(x) + celTxt(x.f) + celTxt(x.tp) + '<td class="num">' + num(x.n) + '</td>' + celAuto(x) + x.q.map((v, j) => '<td class="num">' + f2(v) + '</td><td class="pista">' + esc((R.unidades[j] || [])[0] || '') + '</td>').join('') + '</tr>';
         if (!hoja && ab) for (const h of orden(x.hijos)) baja(h);
@@ -230,7 +232,7 @@ export function monta(V) {
       };
       for (const x of orden(A.hijos)) baja(x);
       w.querySelector('#tvTabla').innerHTML = '<tr><th>Nivel de la tabla</th><th>' + esc(t.grupos.map(corto).join(' › ')) + '</th><th>ID del elemento</th><th>Familia</th><th>Tipo</th><th>Elementos</th>' + AU.cols.map((c, j) => '<th' + (AU.hay[j] ? '' : ' title="Este modelo no tiene un parámetro con ese nombre"') + '>' + esc(titAuto(j)) + '</th>').join('') + t.cantidades.map(c => '<th>' + esc(c.etiqueta || corto(c.campo)) + '</th><th>Unidad</th>').join('') + '</tr>' + filas +
-        '<tr class="tptotal"><td></td><td>Total' + (conP && etPes() ? ' · ' + esc(etPes()) : '') + '</td><td></td><td></td><td></td><td class="num">' + num(A.n) + '</td>' + celAuto(A) + A.q.map((v, j) => '<td class="num">' + f2(v) + '</td><td class="pista">' + esc((R.unidades[j] || [])[0] || '') + '</td>').join('') + '</tr>';
+        '<tr class="tptotal"><td></td><td>Total' + (conP && etPes() ? ' · ' + esc(etPes()) : '') + (S.q.trim() ? ' · filtrado por «' + esc(S.q.trim()) + '»' : '') + '</td><td></td><td></td><td></td><td class="num">' + num(A.n) + '</td>' + celAuto(A) + A.q.map((v, j) => '<td class="num">' + f2(v) + '</td><td class="pista">' + esc((R.unidades[j] || [])[0] || '') + '</td>').join('') + '</tr>';
       let hp = ''; const filasPes = [];
       const cuenta = (j) => { const m = new Map(); for (const h of R.hojas) if (pasa(h, j)) m.set(h.k[j], (m.get(h.k[j]) || 0) + h.n); return m; };
       for (let j = 0; j < nP; j++) {
@@ -260,7 +262,7 @@ export function monta(V) {
     const filasExp = () => { const txt = (v) => v === VARIOS ? '(varios)' : (v || ''), ids = (h) => h.es.slice(0, 200).join('; ') + (h.es.length > 200 ? ' …' : '');
       const out = [[].concat(PES.slice(0, nP).map(corto), t.grupos.map(corto), ['ID del elemento', 'Familia', 'Tipo', 'Elementos'], AU.cols.map((c, j) => titAuto(j)), t.cantidades.flatMap(c => [c.etiqueta || corto(c.campo), 'Unidad']))];
       for (const h of R.hojas.slice().sort((a, b) => ordenTxt(a.k.join('\u0001'), b.k.join('\u0001')))) out.push([].concat(h.k, [ids(h), txt(h.f), txt(h.tp), h.n], AU.cols.map((c, j) => { const n = (h.an || [])[j] || 0; return n > 0 ? Math.round(h.a[j] * 1000) / 1000 : n < 0 ? '(varios)' : ''; }), h.q.flatMap((v, k2) => [Math.round(v * 1000) / 1000, (R.unidades[k2] || [])[0] || '']))); return out; };
-    w.querySelector('#tvQ').oninput = (e) => { S.q = e.target.value; pinta(); };
+    w.querySelector('#tvQ').oninput = (e) => { S.q = e.target.value; S.sel = null; A = arbolDe(); pinta(); };
     w.querySelector('#tvExp').onclick = () => { for (const x of todas(A, [])) if (x.hijos.size) S.abiertos.add(x.ruta); pinta(); };
     w.querySelector('#tvCon').onclick = () => { S.abiertos.clear(); pinta(); };
     w.querySelector('#tvIds').onclick = (e) => { S.ids = !S.ids; e.currentTarget.classList.toggle('activo', S.ids); pintaIds(); };

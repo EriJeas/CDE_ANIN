@@ -222,3 +222,6 @@ body.con-acople .herramientas { left: calc(var(--tp-izq, 196px) + var(--tp-ancho
 /* v0.34.1 · botón «Sector/zona/bloque/ambiente» junto al título de la tabla, filas de elemento y su lista */
 #tpCab { margin-left: 12px; } #tpCab button { font-size: 12px; padding: 2px 10px; font-weight: 400; } .selparam .o.tpsec { white-space: normal; padding: 6px 14px; border-bottom: 1px solid var(--v-linea2); }
 .tptabla tr.tpel td { font-size: 11.5px; } .tptabla tr.tpel td:nth-child(2) { color: var(--er-gr); }
+/* v0.34.2 · con una tabla abierta el menú de la izquierda se oculta (botón «☰ Menú» junto al título); la ficha del elemento va en su propio panel, a la derecha */
+body.tp-sin-menu .carril { display: none; } #tpCab button + button { margin-left: 6px; }
+.panelmod.panelder { left: auto; right: 12px; top: 58px; width: 350px; z-index: 27; resize: both; overflow: hidden; min-width: 260px; min-height: 160px; height: min(70vh, 640px); max-height: none; } .panelmod.panelder[data-puesto] { right: auto; }

@@ -321,6 +321,7 @@
   document.addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('.ventana, .flota')) { const lz = $('lienzoForma'); if (lz) { lz.style.pointerEvents = 'none'; const suelta = () => { lz.style.pointerEvents = ''; window.removeEventListener('mouseup', suelta); }; window.addEventListener('mouseup', suelta); } } }, true);
   const MODULOS = {}, CON_INDICE = { sectores: 'Filtro Sectores', mbim: 'Tablero (métricas BIM)', cobie: 'COBie / Uniclass', modplanos: 'Modelos / Planos' };
   function abreModulo(m, silencioso) {
+    if (m === 'elemento') { const p = $('panelEl'); if (!silencioso && !p.classList.contains('oculto')) p.classList.add('oculto'); else { muestraElem(); pintaElemento(); } return; }   /* no cambia el panel abierto */
     if (MODULO === m && !silencioso && !$('panel').classList.contains('oculto')) { cierraPanel(); return; }
     MODULO = m; document.querySelectorAll('.carril .mod').forEach(x => x.classList.toggle('activo', x.dataset.m === m));
     // v0.29.2: los módulos que necesitan el índice entero responden al instante: primero el aviso de carga, después su contenido
@@ -343,7 +344,11 @@
     if (EL) { pintaFiltros(); pintaEstadoFiltros(); pintaLeyenda(); }
     V.alAbrirFiltros.forEach(fn => { try { fn(c); } catch (e) { console.warn(e); } });
   };
-  MODULOS.elemento = () => { panel('Elemento', '<div id="elemFicha" class="elemficha"></div>'); pintaElemento(); };
+/* v0.34.2 · la ficha del ELEMENTO tiene su propio panel, a la derecha: al seleccionar un elemento no reemplaza al panel que esté abierto (tablas, filtros…) */
+  function muestraElem() { const p = $('panelEl'); if (!p.dataset.puesto) { p.style.left = Math.max(210, innerWidth - 372) + 'px'; p.dataset.puesto = '1'; } p.classList.remove('oculto'); }
+  $('pcerrarEl').onclick = () => $('panelEl').classList.add('oculto');
+  (function arrastreElem() { const p = $('panelEl'), cab = $('pcabEl'); let a = null; cab.addEventListener('mousedown', (e) => { if (e.target.tagName === 'BUTTON') return; a = { x: e.clientX - p.offsetLeft, y: e.clientY - p.offsetTop }; e.preventDefault(); const lz = $('lienzoForma'); if (lz) lz.style.pointerEvents = 'none'; }); window.addEventListener('mousemove', (e) => { if (!a) return; p.style.left = Math.max(0, Math.min(innerWidth - 80, e.clientX - a.x)) + 'px'; p.style.top = Math.max(48, e.clientY - a.y) + 'px'; }); window.addEventListener('mouseup', () => { if (!a) return; a = null; const lz = $('lienzoForma'); if (lz) lz.style.pointerEvents = ''; }); })();
+  MODULOS.elemento = () => { muestraElem(); pintaElemento(); };
   MODULOS.ayuda = () => panel('Ayuda', '<div class="grupo"><h4>Qué es este visor</h4><p>El modelo lo dibuja el <b>visualizador de Autodesk</b> con la traducción que Forma ya tiene del archivo: la geometría es la de Forma, completa. Las funciones de la izquierda son las del visor del CDE y trabajan con el índice de parámetros del CDE.</p></div>' +
     '<div class="grupo"><h4>Dónde está cada cosa</h4><p><b>Izquierda:</b> módulos del CDE (filtros, sectores, inventario, planos, tableros, elemento). <b>Abajo a la izquierda:</b> Encuadrar, Aislar, Ocultar, Mostrar todo y Silueta. <b>Abajo al centro</b> (barra de Autodesk): órbita, encuadre, medir, sección, explosión, navegador del modelo, propiedades de Autodesk y ajustes. <b>Arriba a la derecha:</b> el cubo de vistas.</p></div>' +
     '<div class="grupo"><h4>Ratón</h4><p>Arrastrar: girar · Rueda: acercar · Botón central o derecho: desplazar · Clic: seleccionar (abre «Elemento») · Doble clic: acercar al elemento.</p></div>' +
@@ -473,7 +478,7 @@
     if (LZ && I && !deVisor) LZ.selecciona(x ? idsV([x.e]) : []);
     for (const k of ['aislar', 'ocultar', 'incidencia']) { const b = herr(k); if (b) b.disabled = !x; }
     if (x && EL && EL.idx.has(x.e)) { const i = EL.idx.get(x.e), D = EL.diccionarios, C = EL.columnas; SEL.nombre = C.nombre[i]; SEL.cat = D.cat[C.cat[i]]; SEL.niv = D.niv[C.niv[i]]; SEL.fam = D.fam[C.fam[i]]; SEL.tip = D.tip[C.tip[i]]; }
-    if (!sinPanel && (x || SUELTO) && MODULO !== 'elemento' && MODULO !== 'inventario') abreModulo('elemento', true);
+    if (!sinPanel && (x || SUELTO)) abreModulo('elemento', true);
     pintaElemento();
     V.alSeleccionar.forEach(f => { try { f(SEL); } catch (e) {} });
   }
@@ -525,7 +530,7 @@
   import('./visor-ambientes.js?v=330').then(m => { m.monta(V); const am = MODULOS.ambientes, fl = MODULOS.flujos; MODULOS.ambientes = () => conGeometria('Niveles / Ambientes', am); MODULOS.flujos = () => conGeometria('Flujos hospitalarios', fl); }).catch(e => console.error('visor-ambientes', e));
 
   // v0.32.0 · Tablas de planificación (metrados por agrupación de parámetros, guardadas en el proyecto)
-  import('./visor-tablas.js?v=341').then(m => m.monta(V)).catch(e => console.error('visor-tablas', e));
+  import('./visor-tablas.js?v=342').then(m => m.monta(V)).catch(e => console.error('visor-tablas', e));
 
   cargaLista().catch(e => { $('estadoCarga').textContent = 'No se pudo cargar: ' + e.message; });
 })();
