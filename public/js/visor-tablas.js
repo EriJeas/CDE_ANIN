@@ -13,7 +13,6 @@ export function monta(V) {
   const T = { tablas: null, puede: false, params: null, vidParams: '', sec: null, vidSec: '', conMenu: false };
   const descarga = (nombre, contenido, tipo) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([contenido], { type: tipo || 'text/csv;charset=utf-8' })); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
   const csvDe = (filas) => '﻿' + filas.map(f => f.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(';')).join('\r\n');
-  const excel = (hojas, nombre) => { if (!window.XLSX) { alert('La librería de Excel no cargó; usa CSV.'); return; } const wb = XLSX.utils.book_new(); for (const [n, filas] of hojas) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(filas), n.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Hoja'); XLSX.writeFile(wb, nombre); };
   const f2 = (n) => (Math.round(n * 100) / 100).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const nombreCampo = (c) => !c ? '' : c.tipo === 'dim' ? '● ' + DIMS[c.dim] : c.nombre;
   const corto = (c) => !c ? '' : c.tipo === 'dim' ? DIMS[c.dim] : c.nombre.replace(/^.*\/\s*/, '');
@@ -209,9 +208,9 @@ export function monta(V) {
     const QT = Array.isArray(R.qTexto) ? R.qTexto : [];
     const pasaQ = (ks) => { const q = S.q.trim().toLowerCase(); return !q || ks.some(k => String(k).toLowerCase().includes(q)); };
     const arbolDe = (pes) => {
-      const raiz = { hijos: new Map(), n: 0, q: new Array(nq).fill(0), es: [], a: new Array(NA).fill(0), an: new Array(NA).fill(0) };
+      const raiz = { hijos: new Map(), n: 0, q: new Array(nq).fill(0), es: [], hojas: [], a: new Array(NA).fill(0), an: new Array(NA).fill(0) };
       for (const h of R.hojas) {
-        if (!pasa(h, nP)) continue; const ks = h.k.slice(nP); if (!pasaF(h) || !pasaQ(ks)) continue; let nodo = raiz; nodo.n += h.n; for (let j = 0; j < nq; j++) nodo.q[j] += h.q[j]; junta(raiz, h);
+        if (!pasa(h, nP)) continue; const ks = h.k.slice(nP); if (!pasaF(h) || !pasaQ(ks)) continue; let nodo = raiz; nodo.n += h.n; for (let j = 0; j < nq; j++) nodo.q[j] += h.q[j]; junta(raiz, h); raiz.hojas.push(h);
         ks.forEach((k, i) => { let x = nodo.hijos.get(k); if (!x) { x = { k, nivel: i, ruta: ks.slice(0, i + 1).join('\u0001'), hijos: new Map(), n: 0, q: new Array(nq).fill(0), hojas: [], a: new Array(NA).fill(0), an: new Array(NA).fill(0) }; nodo.hijos.set(k, x); } x.n += h.n; for (let j = 0; j < nq; j++) x.q[j] += h.q[j]; junta(x, h); x.hojas.push(h); nodo = x; });
       }
       return raiz;
@@ -225,14 +224,16 @@ export function monta(V) {
     const celId = (x) => '<td class="mono tpid"' + (x.n > 1 ? ' title="' + num(x.n) + ' elementos: elige la fila y pulsa IDs para verlos todos"' : '') + '>' + (x.n === 1 ? primerId(x) : primerId(x) + ' <span class="pista">+' + num(x.n - 1) + '</span>') + '</td>';
     const celTxt = (v) => '<td>' + (v === VARIOS ? '<span class="pista">(varios)</span>' : esc(v || '')) + '</td>';
     const celAuto = (x) => { let h = ''; for (let j = 0; j < NA; j++) h += '<td class="num">' + (x.an[j] > 0 ? f2(x.a[j]) : x.an[j] < 0 ? '<span class="pista">(varios)</span>' : '') + '</td>'; return h; };
+    const TOTAL = '\u0006total';   /* v0.34.4: la fila del total también se elige: aísla todo lo que hay en la tabla en ese momento (la pestaña y los filtros elegidos) */
     const celQ = (x) => x.q.map((v, j) => QT[j] ? '<td>' + ((x.qv || [])[j] === VARIOS ? '<span class="pista">(varios)</span>' : esc((x.qv || [])[j] || '')) + '</td><td></td>' : '<td class="num">' + f2(v) + '</td><td class="pista">' + esc((R.unidades[j] || [])[0] || '') + '</td>').join('');
     const titAuto = (j) => AU.cols[j] + ((AU.unidades[j] || [])[0] ? ' (' + AU.unidades[j][0] + ')' : '');
     /* v0.34.1 · al abrir una fila del último nivel salen sus ELEMENTOS, uno por fila, con su ID y sus medidas; se piden al servidor por tandas */
     const claveE = (x) => S.pes.join('\u0002') + '\u0004' + x.ruta, idsDeFila = (x) => [...esDe(x)].sort((a, b) => a - b);
     const pideElem = async (x) => { const k = claveE(x), c = EC.get(k); if (c.cargando) return; c.cargando = true; const ids = (c.ids || (c.ids = idsDeFila(x))).slice(c.filas.length, c.filas.length + TANDA);
       try { const r = await api(base0 + '-elementos', { json: { ids, cantidades: t.cantidades } }); c.filas = c.filas.concat(r.filas || []); c.error = ''; if ((r.filas || []).length < ids.length) c.fin = true; } catch (e) { c.error = e.message; } c.cargando = false; if (vivo()) pinta(); };
-    const nCols = 7 + NA + nq * 2;
+    const nCols = 7 + NA + nq * 2; let VF = [];   /* VF: las filas que se ven, en orden (para exportar lo mismo) */
     const filasElem = (x) => { const k = claveE(x); let c = EC.get(k); if (!c) { c = { filas: [], cargando: false, error: '', fin: false }; EC.set(k, c); pideElem(x); }
+      for (const f of c.filas) VF.push({ x, f });
       const sang = 6 + (x.nivel + 1) * 16; let h = c.filas.map(f => '<tr class="clic tpel' + (S.selE === f.e ? ' sel' : '') + '" data-e="' + f.e + '"><td class="pista">Elemento</td>' + celTxt(f.m) + '<td style="padding-left:' + sang + 'px">' + esc(f.nombre || '(sin nombre)') + '</td><td class="mono tpid">' + f.e + '</td><td>' + esc(f.f) + '</td><td>' + esc(f.tp) + '</td><td class="num">1</td>' + f.a.map(v => '<td class="num">' + (v == null ? '' : f2(v)) + '</td>').join('') + f.q.map((v, j) => QT[j] ? '<td>' + esc((f.qs || [])[j] || '') + '</td><td></td>' : '<td class="num">' + (v == null ? '' : f2(v)) + '</td><td class="pista">' + esc((R.unidades[j] || [])[0] || '') + '</td>').join('') + '</tr>').join('');
       const faltan = x.n - c.filas.length;
       if (c.error) h += '<tr><td></td><td colspan="' + (nCols - 1) + '" style="padding-left:' + sang + 'px"><span class="tpmal">' + esc(c.error) + '</span> <button data-mas="' + esc(x.ruta) + '">Reintentar</button></td></tr>';
@@ -240,9 +241,9 @@ export function monta(V) {
       else if (faltan > 0 && !c.fin) h += '<tr><td></td><td colspan="' + (nCols - 1) + '" style="padding-left:' + sang + 'px"><button data-mas="' + esc(x.ruta) + '">Ver ' + num(Math.min(TANDA, faltan)) + ' más</button> <span class="pista">' + num(c.filas.length) + ' de ' + num(x.n) + ' elementos</span></td></tr>';
       return h; };
     const pinta = () => {
-      const q = S.q.toLowerCase(); porRuta = new Map(); let filas = '';
+      const q = S.q.toLowerCase(); porRuta = new Map(); VF = []; let filas = '';
       const baja = (x) => {
-        porRuta.set(x.ruta, x);
+        porRuta.set(x.ruta, x); VF.push({ x });
         const hoja = !x.hijos.size, ab = S.abiertos.has(x.ruta) || (!!q && !hoja);
         filas += '<tr class="clic n' + Math.min(x.nivel, 5) + (S.sel === x.ruta ? ' sel' : '') + '" data-r="' + esc(x.ruta) + '"><td class="pista">' + esc(corto(t.grupos[x.nivel])) + '</td>' + celTxt(x.m) + '<td style="padding-left:' + (6 + x.nivel * 16) + 'px"><span class="tpmas" data-t="' + esc(x.ruta) + '">' + (ab ? '−' : '+') + '</span> ' + (x.k ? esc(x.k) : '<span class="pista">(sin valor)</span>') + '</td>' + celId(x) + celTxt(x.f) + celTxt(x.tp) + '<td class="num">' + num(x.n) + '</td>' + celAuto(x) + celQ(x) + '</tr>';
         if (!hoja && ab) for (const h of orden(x.hijos)) baja(h);
@@ -250,7 +251,7 @@ export function monta(V) {
       };
       for (const x of orden(A.hijos)) baja(x);
       w.querySelector('#tvTabla').innerHTML = '<tr><th>Nivel de la tabla</th><th>Modelo</th><th>' + esc(t.grupos.map(corto).join(' › ')) + '</th><th>ID del elemento</th><th>Familia</th><th>Tipo</th><th>Elementos</th>' + AU.cols.map((c, j) => '<th' + (AU.hay[j] ? '' : ' title="Este modelo no tiene un parámetro con ese nombre"') + '>' + esc(titAuto(j)) + '</th>').join('') + t.cantidades.map((c, j) => '<th title="' + esc(nombreCampo(c.campo)) + (QT[j] ? ' · columna de texto: no se suma' : '') + '">' + esc(c.etiqueta || corto(c.campo)) + ' <span class="tpquita" data-qcol="' + j + '" title="Quitar esta columna de la tabla">✕</span></th><th>Unidad</th>').join('') + '</tr>' + filas +
-        '<tr class="tptotal"><td></td><td></td><td>Total' + (conP && etPes() ? ' · ' + esc(etPes()) : '') + ([S.mod, S.cat, S.fam, S.q.trim()].filter(Boolean).length ? ' · filtrado por ' + esc([S.mod, S.cat, S.fam, S.q.trim()].filter(Boolean).map(x => '«' + x + '»').join(' + ')) : '') + '</td><td></td><td></td><td></td><td class="num">' + num(A.n) + '</td>' + celAuto(A) + celQ(A) + '</tr>';
+        '<tr class="tptotal clic' + (S.sel === TOTAL ? ' sel' : '') + '" data-total="1" title="Clic: aísla en el modelo todo lo que suma este total"><td></td><td></td><td>Total' + (conP && etPes() ? ' · ' + esc(etPes()) : '') + ([S.mod, S.cat, S.fam, S.q.trim()].filter(Boolean).length ? ' · filtrado por ' + esc([S.mod, S.cat, S.fam, S.q.trim()].filter(Boolean).map(x => '«' + x + '»').join(' + ')) : '') + '</td><td></td><td></td><td></td><td class="num">' + num(A.n) + '</td>' + celAuto(A) + celQ(A) + '</tr>';
       let hp = ''; const filasPes = [];
       const cuenta = (j) => { const m = new Map(); for (const h of R.hojas) if (pasa(h, j)) m.set(h.k[j], (m.get(h.k[j]) || 0) + h.n); return m; };
       for (let j = 0; j < nP; j++) {
@@ -269,18 +270,27 @@ export function monta(V) {
         S.sel = x.ruta; S.selE = 0; if (!S.abiertos.has(x.ruta)) S.abiertos.add(x.ruta);
         V.muestraSolo(esDe(x), true); pinta(); pintaIds();
       });
+      const ft = w.querySelector('tr[data-total]'); if (ft) ft.onclick = () => { if (!A.n) return; S.sel = TOTAL; S.selE = 0; V.muestraSolo(esDe(A), true); pinta(); pintaIds(); };
       w.querySelectorAll('[data-qcol]').forEach(x => x.onclick = (ev) => { ev.stopPropagation(); const j = +x.dataset.qcol; conCambio(t2 => t2.cantidades.splice(j, 1)); });
       w.querySelectorAll('tr[data-e]').forEach(tr => tr.onclick = () => { S.selE = +tr.dataset.e; S.sel = null; V.muestraSolo(new Set([S.selE]), true); pinta(); });
       w.querySelectorAll('button[data-mas]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); const x = porRuta.get(b.dataset.mas); if (x) { pideElem(x); pinta(); } });
       const mal = R.unidades.map((u, j) => u.length > 1 ? (t.cantidades[j].etiqueta || corto(t.cantidades[j].campo)) + ' mezcla unidades (' + u.join(', ') + ')' : '').filter(Boolean);
       w.querySelector('#tvPie').innerHTML = num(R.total) + ' elementos del modelo' + (conP ? ' · ' + num(A.n) + ' en lo elegido' : '') + (R.sinValor ? ' · <b>' + num(R.sinValor) + '</b> sin valor en algún parámetro (botón «Sin valor»)' : '') + (R.faltan.length ? ' · <span style="color:#f0b640">este modelo no tiene: ' + esc(R.faltan.map(n => n.replace(/^.*\/\s*/, '')).join(', ')) + '</span>' : '') + (mal.length ? ' · <span class="tpaviso">' + esc(mal.join('; ')) + '</span>' : '') + ' · clic en una fila aísla sus elementos; el <b>+</b> del último nivel lista cada elemento con su ID' + (R.ms != null ? ' · <span title="La tabla calculada queda guardada junto al índice del modelo: la próxima vez se abre al momento">calculada en ' + (R.ms < 1000 ? 'menos de 1' : String(Math.round(R.ms / 1000))) + ' s</span>' : '');
     };
-    const pintaIds = () => { const c = w.querySelector('#tvIdsCaja'); c.classList.toggle('oculto', !S.ids); if (!S.ids) return; const x = S.sel && porRuta.get(S.sel); if (!x) { c.textContent = 'Elige una fila para ver los identificadores de sus elementos.'; return; } const es = [...esDe(x)]; c.innerHTML = '<b>' + esc(x.k || '(sin valor)') + '</b> · ' + num(es.length) + ' elemento(s): <span class="mono">' + es.slice(0, 400).join('; ') + (es.length > 400 ? ' …' : '') + '</span>'; };
+    const pintaIds = () => { const c = w.querySelector('#tvIdsCaja'); c.classList.toggle('oculto', !S.ids); if (!S.ids) return; const x = S.sel === TOTAL ? Object.assign({ k: 'Total' }, A) : (S.sel && porRuta.get(S.sel)); if (!x) { c.textContent = 'Elige una fila para ver los identificadores de sus elementos.'; return; } const es = [...esDe(x)]; c.innerHTML = '<b>' + esc(x.k || '(sin valor)') + '</b> · ' + num(es.length) + ' elemento(s): <span class="mono">' + es.slice(0, 400).join('; ') + (es.length > 400 ? ' …' : '') + '</span>'; };
     const todas = (x, out) => { for (const h of orden(x.hijos)) { out.push(h); todas(h, out); } return out; };
     /* la exportación lleva TODO el modelo (todas las pestañas), una fila por hoja, con sus parámetros de pestaña como columnas */
-    const filasExp = () => { const txt = (v) => v === VARIOS ? '(varios)' : (v || ''), ids = (h) => h.es.slice(0, 200).join('; ') + (h.es.length > 200 ? ' …' : '');
-      const out = [[].concat(PES.slice(0, nP).map(corto), ['Modelo'], t.grupos.map(corto), ['ID del elemento', 'Familia', 'Tipo', 'Elementos'], AU.cols.map((c, j) => titAuto(j)), t.cantidades.flatMap(c => [c.etiqueta || corto(c.campo), 'Unidad']))];
-      for (const h of R.hojas.slice().sort((a, b) => ordenTxt(a.k.join('\u0001'), b.k.join('\u0001')))) out.push([].concat(h.k.slice(0, nP), [h.m || ''], h.k.slice(nP), [ids(h), txt(h.f), txt(h.tp), h.n], AU.cols.map((c, j) => { const n = (h.an || [])[j] || 0; return n > 0 ? Math.round(h.a[j] * 1000) / 1000 : n < 0 ? '(varios)' : ''; }), h.q.flatMap((v, k2) => QT[k2] ? [txt((h.qv || [])[k2]), ''] : [Math.round(v * 1000) / 1000, (R.unidades[k2] || [])[0] || '']))); return out; };
+    /* v0.34.4 · la exportación sale COMO SE VE la tabla en ese momento: las mismas filas, en el mismo orden, con los filtros y las pestañas elegidas
+       (lo contraído no sale; lo abierto, sí, elementos incluidos). El Excel va en formato institucional y como tabla con filtros. */
+    const filtrosTxt = () => { const fs = []; for (let j = 0; j < nP; j++) if (S.pes[j] !== TODOS) fs.push(corto(PES[j]) + ' = ' + (S.pes[j] || '(sin valor)')); if (S.mod) fs.push('Modelo = ' + S.mod); if (S.cat) fs.push('Categoría = ' + S.cat); if (S.fam) fs.push('Familia = ' + S.fam); if (S.q.trim()) fs.push('Buscar = ' + S.q.trim()); return fs; };
+    const colsExp = () => [{ t: 'Nivel de la tabla', tipo: 's', ancho: 20 }, { t: 'Modelo', tipo: 's', ancho: 30 }, { t: t.grupos.map(corto).join(' › '), tipo: 's', ancho: 46 }, { t: 'ID del elemento', tipo: 's', ancho: 16 }, { t: 'Familia', tipo: 's', ancho: 30 }, { t: 'Tipo', tipo: 's', ancho: 30 }, { t: 'Elementos', tipo: 'i', ancho: 11 }]
+      .concat(AU.cols.map((c, j) => ({ t: titAuto(j), tipo: 'n', ancho: 14 })), t.cantidades.flatMap((c, j) => [{ t: c.etiqueta || corto(c.campo), tipo: QT[j] ? 's' : 'n', ancho: QT[j] ? 22 : 14 }, { t: 'Unidad', tipo: 's', ancho: 9 }]));
+    const r3 = (v) => Math.round(v * 1000) / 1000, txtV = (v) => v === VARIOS ? '(varios)' : (v || '');
+    const autoNodo = (x) => AU.cols.map((c, j) => x.an[j] > 0 ? r3(x.a[j]) : x.an[j] < 0 ? '(varios)' : ''), qNodo = (x) => x.q.flatMap((v, j) => QT[j] ? [txtV((x.qv || [])[j]), ''] : [r3(v), (R.unidades[j] || [])[0] || '']);
+    const filaNodo = (x) => [corto(t.grupos[x.nivel]), txtV(x.m), '  '.repeat(x.nivel) + (x.k || '(sin valor)'), x.n === 1 ? String(primerId(x)) : primerId(x) + ' (+' + (x.n - 1) + ')', txtV(x.f), txtV(x.tp), x.n].concat(autoNodo(x), qNodo(x));
+    const filaElem = (x, f) => ['Elemento', f.m || '', '  '.repeat(x.nivel + 1) + (f.nombre || '(sin nombre)'), String(f.e), f.f || '', f.tp || '', 1].concat(f.a.map(v => v == null ? '' : r3(v)), f.q.flatMap((v, j) => QT[j] ? [(f.qs || [])[j] || '', ''] : [v == null ? '' : r3(v), (R.unidades[j] || [])[0] || '']));
+    const filasVista = () => VF.map(v => v.f ? filaElem(v.x, v.f) : filaNodo(v.x));
+    const totalVista = () => ['', '', 'Total' + (filtrosTxt().length ? ' · ' + filtrosTxt().join(' · ') : ''), '', '', '', A.n].concat(autoNodo(A), qNodo(A));
     { const selM = w.querySelector('#tvMod'), selC = w.querySelector('#tvCat'), selF = w.querySelector('#tvFam'), cuenta = (campo, solo) => { const m = new Map(); for (const h of R.hojas) { if (campo !== 'm' && S.mod && (h.m || '') !== S.mod) continue; if (solo && (h.c || '') !== S.cat) continue; const k = h[campo] || ''; m.set(k, (m.get(k) || 0) + h.n); } return [...m.entries()].sort((a, b) => ordenTxt(a[0], b[0])); };
       const llena = (sel, lista, val, todas) => { sel.innerHTML = '<option value="">' + todas + ' (' + num(lista.length) + ')</option>' + lista.map(([k, n]) => '<option value="' + esc(k || '\u0005') + '"' + (k === val && val ? ' selected' : '') + '>' + esc(k || '(sin valor)') + ' · ' + num(n) + '</option>').join(''); sel.disabled = false; };
       const pintaFil = () => { llena(selM, cuenta('m', false), S.mod, 'Todos'); llena(selC, cuenta('c', false), S.cat, 'Todas'); llena(selF, cuenta('f', !!S.cat), S.fam, 'Todas'); };
@@ -295,8 +305,18 @@ export function monta(V) {
     w.querySelector('#tvSin').onclick = () => { const s = new Set(); for (const h of R.hojas) if (h.k.some(k => !k)) for (const e of h.es) s.add(e); if (!s.size) return alert('Todos los elementos tienen valor en los parámetros de esta tabla.'); V.muestraSolo(s, true); };
     w.querySelector('#tvTodo').onclick = () => { S.sel = null; S.selE = 0; V.muestraSolo(null, false); V.encuadra(); pinta(); pintaIds(); };
     const base = (t.nombre || 'tabla').replace(/[^\w.-]+/g, '_').slice(0, 50);
-    w.querySelector('#tvCsv').onclick = () => descarga(base + '.csv', csvDe(filasExp()));
-    w.querySelector('#tvXls').onclick = () => excel([[t.nombre || 'Tabla', filasExp()]], base + '.xlsx');
+    w.querySelector('#tvCsv').onclick = () => descarga(base + '.csv', csvDe([colsExp().map(c => c.t)].concat(filasVista(), [totalVista()])));
+    w.querySelector('#tvXls').onclick = async (ev) => {
+      const b = ev.currentTarget; b.disabled = true;
+      try {
+        const m = await import('./excel-anin.js?v=344'); let logo = null; try { const r = await fetch('img/anin-logo.png'); if (r.ok) logo = new Uint8Array(await r.arrayBuffer()); } catch (e) {}
+        const sel = document.querySelector('.vtop select'), modelo = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : '', pry = document.querySelector('.vtop .pastilla'), quien = document.querySelector('.vtop .quien span:last-child'), fs = filtrosTxt(), filas = filasVista();
+        const datos = m.libroAnin({ titulo: t.nombre || 'Tabla de planificación', hoja: 'Tabla', logo, columnas: colsExp(), filas, negritas: VF.map(v => !v.f && v.x.nivel === 0), total: totalVista(),
+          contexto: [[pry ? 'Proyecto: ' + pry.textContent.trim() : '', modelo ? 'Modelo: ' + modelo : '', new Date().toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' }), quien ? quien.textContent.trim() : ''].filter(Boolean).join(' · '), 'Filtros: ' + (fs.length ? fs.join(' · ') : 'ninguno') + ' · ' + num(filas.length) + ' fila(s), como se ven en la tabla del CDE'] });
+        descarga(base + '.xlsx', datos, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      } catch (e) { alert('No se pudo generar el Excel: ' + e.message); }
+      b.disabled = false;
+    };
     pinta();
   }
   V.alCargarModelo.push(() => { T.params = null; });

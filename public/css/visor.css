@@ -228,3 +228,6 @@ body.tp-sin-menu .carril { display: none; } #tpCab button + button { margin-left
 /* v0.34.3 · filtros por categoría y familia, «+ Columna o nivel» y quitar una columna añadida */
 .tpfil { align-items: center; } .tpfil select { max-width: 230px; min-width: 120px; font-size: 12px; padding: 4px 8px; } .tpfil .pista { white-space: nowrap; }
 .tpquita { cursor: pointer; opacity: .55; margin-left: 2px; } .tpquita:hover { opacity: 1; color: var(--rojo); }
+/* v0.34.4 · en el Visor de Autodesk Forma la barra del CDE (Encuadrar, Aislar…) va ENCIMA de la barra del visualizador, no a su altura; la fila del total se puede elegir */
+body.vforma .herramientas { bottom: 78px; } body.vforma.con-acople .herramientas { left: calc(var(--tp-izq, 196px) + var(--tp-ancho, 350px) + 10px); }
+.tptabla tr.tptotal.clic { cursor: pointer; } .tptabla tr.tptotal.clic:hover td, .tptabla tr.tptotal.sel td { background: color-mix(in srgb, var(--er-or) 26%, var(--v-sup2)); }
