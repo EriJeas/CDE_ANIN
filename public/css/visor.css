@@ -210,3 +210,12 @@ body.visor ::-webkit-scrollbar-thumb { background: var(--borde); }
 /* la barra superior no se desborda: las cifras del modelo se recortan (el texto completo sale al pasar el cursor) y los botones siempre caben */
 .vtop > * { flex: none; } .vtop .crece { flex: 1 1 0; min-width: 0; } .vtop .cifras { flex: 0 1 auto; min-width: 60px; overflow: hidden; text-overflow: ellipsis; }
 .vtop .quien span:last-child { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .vtop .pastilla { flex: 0 1 auto; min-width: 40px; } .vtop select { flex: 0 1 360px; min-width: 150px; }
+
+/* v0.34.0 · tablas de planificación acopladas al costado (no flotan): el panel se pega al menú, ocupa todo el alto y se ensancha por su borde derecho */
+.panelmod.acoplado { left: var(--tp-izq, 196px) !important; top: 48px !important; bottom: 0; max-height: none; border-radius: 0; border-top: 0; border-bottom: 0; box-shadow: none; }
+.panelmod.acoplado .pcab { cursor: default; border-radius: 0; } .panelmod.acoplado .pcab .linea { border-radius: 0; }
+.panelmod.acoplado .pcuerpo { display: flex; flex-direction: column; min-height: 0; } .tpacople { display: flex; flex-direction: column; flex: 1; min-height: 0; } .tpacople .tpv { flex: 1; min-height: 0; height: auto; } .tpacople .tped { overflow: auto; }
+.tpasa { display: none; position: absolute; right: 0; top: 0; bottom: 0; width: 6px; cursor: ew-resize; z-index: 3; } .panelmod.acoplado .tpasa { display: block; } .tpasa:hover, body.arrastrando .tpasa { background: color-mix(in srgb, var(--er-or) 45%, transparent); }
+body.con-acople #lienzoForma { left: calc(var(--tp-izq, 196px) + var(--tp-ancho, 350px)); width: calc(100% - var(--tp-izq, 196px) - var(--tp-ancho, 350px)); }
+body.con-acople .herramientas { left: calc(var(--tp-izq, 196px) + var(--tp-ancho, 350px) + (100% - var(--tp-izq, 196px) - var(--tp-ancho, 350px)) / 2); }
+.tptabla tr.n0 td:first-child { font-weight: 400; } .tptabla tr.n0 td:nth-child(2) { font-weight: 600; } .tptabla th { white-space: nowrap; } .tptabla td.tpid { white-space: nowrap; font-size: 11px; }
