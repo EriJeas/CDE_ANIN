@@ -102,7 +102,7 @@
     if (!INFO.indice) { await preparaIndice(); INFO = await api(F + '/modelos/' + encodeURIComponent(VID) + '/visor-forma'); }
     caja.classList.remove('lado'); caja.textContent = 'Abriendo el visualizador de Autodesk…';
     const ifr = document.createElement('iframe'); ifr.id = 'lienzoForma'; ifr.title = 'Visualizador de Autodesk';
-    await new Promise((ok, mal) => { ifr.onload = ok; ifr.onerror = () => mal(new Error('No se pudo abrir el lienzo.')); ifr.src = 'forma-lienzo.html?v=358'; document.body.appendChild(ifr); });
+    await new Promise((ok, mal) => { ifr.onload = ok; ifr.onerror = () => mal(new Error('No se pudo abrir el lienzo.')); ifr.src = 'forma-lienzo.html?v=359'; document.body.appendChild(ifr); });
     LZ = ifr.contentWindow.LIENZO; if (!LZ) throw new Error('El lienzo no se inició.');
     LZ.alGeometria = () => { GEO = 1; pintaCifras(); };
     LZ.alAvance = (p) => { if (GEO < 1) { GEO = Math.min(0.99, p); pintaCifras(); } if (!caja.classList.contains('oculto') && caja.dataset.fase === 'geo') caja.textContent = 'Autodesk entrega la geometría… ' + Math.round(p * 100) + ' %'; };
@@ -493,7 +493,7 @@
   }
   function pintaElemento() {
     const d = $('elemFicha'); if (!d) return;
-    const tabla = (ps, q) => { q = (q || '').toLowerCase(); const fs = ps.filter(p => !q || (p[0] + ' ' + p[1]).toLowerCase().includes(q)); return '<table>' + fs.map(p => '<tr><td class="pista" style="max-width:150px;word-break:break-word">' + esc(p[0]) + '</td><td style="word-break:break-word">' + esc(p[1]) + '</td></tr>').join('') + '</table>' + (fs.length ? '' : '<div class="pista">Nada coincide.</div>'); };
+    const tabla = (ps, q) => { q = (q || '').toLowerCase(); const fs = ps.filter(p => !q || (p[0] + ' ' + p[1]).toLowerCase().includes(q)); return '<table style="width:100%;table-layout:fixed">' + fs.map(p => '<tr><td class="pista" style="width:42%;min-width:130px;overflow-wrap:anywhere">' + esc(p[0]) + '</td><td style="word-break:break-word">' + esc(p[1]) + '</td></tr>').join('') + '</table>' + (fs.length ? '' : '<div class="pista">Nada coincide.</div>'); };
     if (!SEL && SUELTO) {   // una pieza que no llega a ningún elemento del índice: se dice, y se muestran las propiedades que da Autodesk
       const s = SUELTO;
       d.innerHTML = '<b>' + esc(s.nombre || ('id ' + s.d)) + '</b><div class="aviso ambar" style="margin:6px 0">' + (EL ? 'Este objeto no está vinculado a un elemento del índice del CDE: no responde a los filtros.' : 'Sin índice del CDE para este modelo.') + ' Estas son las propiedades que entrega Autodesk.</div><input id="elQ" placeholder="Buscar propiedad…" style="margin:8px 0 4px"><div id="elProps" class="pista">Cargando propiedades…</div>';
@@ -535,7 +535,7 @@
   import('./visor-ambientes.js?v=330').then(m => { m.monta(V); const am = MODULOS.ambientes, fl = MODULOS.flujos; MODULOS.ambientes = () => conGeometria('Niveles / Ambientes', am); MODULOS.flujos = () => conGeometria('Flujos hospitalarios', fl); }).catch(e => console.error('visor-ambientes', e));
 
   // v0.32.0 · Tablas de planificación (metrados por agrupación de parámetros, guardadas en el proyecto)
-  import('./visor-tablas.js?v=358').then(m => { m.monta(V); return import('./visor-lookahead.js?v=358'); }).then(m => m.monta(V)).catch(e => console.error('visor-tablas / visor-lookahead', e));   // v0.35.0: Lookahead 4D se monta después de las tablas (reutiliza su acople y su selector de parámetros)
+  import('./visor-tablas.js?v=359').then(m => { m.monta(V); return import('./visor-lookahead.js?v=359'); }).then(m => m.monta(V)).catch(e => console.error('visor-tablas / visor-lookahead', e));   // v0.35.0: Lookahead 4D se monta después de las tablas (reutiliza su acople y su selector de parámetros)
 
   cargaLista().catch(e => { $('estadoCarga').textContent = 'No se pudo cargar: ' + e.message; });
 })();

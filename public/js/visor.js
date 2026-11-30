@@ -834,7 +834,7 @@ function pintaElemento() {
   api('/api/modelos/' + PID + '/' + VID + '/elemento/' + e).then(r => {
     if (!SEL || SEL.e !== e) return;
     SEL.uid = (r.propiedades.find(p => /UniqueId/i.test(p[0])) || [])[1] || '';
-    const pinta = (q) => { q = (q || '').toLowerCase(); const ps = r.propiedades.filter(p => !q || (p[0] + ' ' + p[1]).toLowerCase().includes(q)); const el = d.querySelector('#elProps'); if (el) el.innerHTML = '<table>' + ps.map(p => '<tr><td class="pista" style="max-width:150px;word-break:break-word">' + esc(p[0]) + '</td><td style="word-break:break-word">' + esc(p[1]) + '</td></tr>').join('') + '</table>' + (ps.length ? '' : '<div class="pista">Nada coincide.</div>'); };
+    const pinta = (q) => { q = (q || '').toLowerCase(); const ps = r.propiedades.filter(p => !q || (p[0] + ' ' + p[1]).toLowerCase().includes(q)); const el = d.querySelector('#elProps'); if (el) el.innerHTML = '<table style="width:100%;table-layout:fixed">' + ps.map(p => '<tr><td class="pista" style="width:42%;min-width:130px;overflow-wrap:anywhere">' + esc(p[0]) + '</td><td style="word-break:break-word">' + esc(p[1]) + '</td></tr>').join('') + '</table>' + (ps.length ? '' : '<div class="pista">Nada coincide.</div>'); };
     pinta(''); const q = d.querySelector('#elQ'); if (q) q.oninput = () => pinta(q.value);
   }).catch(() => {});
 }
@@ -1120,6 +1120,6 @@ V.pintaFidelidad = pintaFidelidad; V.partes = () => PARTES; window.VISOR = V; wi
 import('./visor-modulos.js?v=330').then(m => m.monta(V)).catch(e => console.error('visor-modulos', e));
 import('./visor-ambientes.js?v=330').then(m => m.monta(V)).catch(e => console.error('visor-ambientes', e));
 // v0.34.1 · Tablas de planificación también en este visor (modelos RVT, NWD o IFC subidos al CDE): el mismo módulo que en el Visor de Autodesk Forma
-import('./visor-tablas.js?v=358').then(m => { m.monta(V); return import('./visor-lookahead.js?v=358'); }).then(m => m.monta(V)).catch(e => console.error('visor-tablas / visor-lookahead', e));   // v0.35.0: Lookahead 4D se monta después de las tablas (reutiliza su acople y su selector de parámetros)
+import('./visor-tablas.js?v=359').then(m => { m.monta(V); return import('./visor-lookahead.js?v=359'); }).then(m => m.monta(V)).catch(e => console.error('visor-tablas / visor-lookahead', e));   // v0.35.0: Lookahead 4D se monta después de las tablas (reutiliza su acople y su selector de parámetros)
 
 if (!PID) $('estadoCarga').textContent = 'Falta el proyecto (?pid=).'; else cargaLista().catch(e => { $('estadoCarga').textContent = e.message; });
