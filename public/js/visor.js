@@ -1113,6 +1113,6 @@ V.pintaFidelidad = pintaFidelidad; V.partes = () => PARTES; window.VISOR = V; wi
 import('./visor-modulos.js?v=330').then(m => m.monta(V)).catch(e => console.error('visor-modulos', e));
 import('./visor-ambientes.js?v=330').then(m => m.monta(V)).catch(e => console.error('visor-ambientes', e));
 // v0.34.1 · Tablas de planificación también en este visor (modelos RVT, NWD o IFC subidos al CDE): el mismo módulo que en el Visor de Autodesk Forma
-import('./visor-tablas.js?v=351').then(m => { m.monta(V); return import('./visor-lookahead.js?v=351'); }).then(m => m.monta(V)).catch(e => console.error('visor-tablas / visor-lookahead', e));   // v0.35.0: Lookahead 4D se monta después de las tablas (reutiliza su acople y su selector de parámetros)
+import('./visor-tablas.js?v=352').then(m => { m.monta(V); return import('./visor-lookahead.js?v=352'); }).then(m => m.monta(V)).catch(e => console.error('visor-tablas / visor-lookahead', e));   // v0.35.0: Lookahead 4D se monta después de las tablas (reutiliza su acople y su selector de parámetros)
 
 if (!PID) $('estadoCarga').textContent = 'Falta el proyecto (?pid=).'; else cargaLista().catch(e => { $('estadoCarga').textContent = e.message; });

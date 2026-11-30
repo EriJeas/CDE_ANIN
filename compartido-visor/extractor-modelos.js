@@ -99,6 +99,19 @@ function canonVisor() {
   return CANON_VISOR;
 }
 const RX_ARCH = /\/ ?(source file|archivo de origen)$/;
+/* v0.35.2 · EL MODELO DE UN ELEMENTO cuando lo que declara es una SESIÓN. Un modelo de coordinación creado en la nube de Autodesk (y cualquier vista
+   agregada) no nace de un archivo: sus elementos declaran como archivo de origen la sesión («ACC.svf?acmsession=…»), la misma para todos, y el federado
+   parecía un solo modelo. En ese caso el modelo sale del árbol: el primer antecesor con nombre de archivo que no sea una sesión y, si ninguno lo tiene,
+   el nodo que cuelga de la raíz (cada modelo que compone la vista), siempre que el elemento esté más abajo. Lo que ya declaraba un archivo real, y los
+   modelos sin sesión, quedan exactamente como estaban. Pura. */
+const RX_SESION = /\.svf2?(\?|$)|[?&]acmsession=/i;
+function archivoDeArbol(nombres, esArchivo, declarado) {
+  const d = String(declarado || '').trim(); if (d && !RX_SESION.test(d)) return d;
+  const a = nombres.find(n => esArchivo(n) && !RX_SESION.test(n)); if (a) return a;
+  if (!d && !(nombres[0] && RX_SESION.test(nombres[0]))) return '';
+  const i = nombres[0] && RX_SESION.test(nombres[0]) ? 1 : (nombres.length > 2 ? 1 : 0), n = String(nombres[i] || '').trim();
+  return n && nombres.length > i + 1 ? n : d;
+}
 const RX_INTERNA = /^__.*__$/;
 /** Grupo y nombre de una clave "Grupo / Nombre". Pura. */
 const parteClave = (k) => { const s = String(k || ''), i = s.indexOf(' / '); return i >= 0 ? [s.slice(0, i), s.slice(i + 3)] : ['', s]; };
@@ -168,7 +181,7 @@ class Resumen {
     const niv = busca('niv');
     if (this.ix) {
       const nombres = cadena(this.ix, id);
-      if (!archivo) { const a = nombres.find(n => this.cl.esArchivo(n)); if (a) archivo = a; }
+      archivo = archivoDeArbol(nombres, this.cl.esArchivo, archivo);
       if (this.off > 0) {
         const r = this.cl.anclado(nombres, this.ix.nombre.get(id), this.off, this.declaradas || new Set(), (this.ix.hijos.get(id) || 0) > 0, !!cat);
         if (r && !r.fuera) { cat = cat || r.cat; fam = fam || r.fam; tip = tip || r.tip; }
@@ -766,4 +779,4 @@ async function extraeModelo(api, base, urn, nombreArchivo, avance, opciones) {
   return R.final(Object.assign({ vista: { nombre: vista.name || '', guid: vista.guid }, origen, diagnostico: rastro.slice(0, 20), indice: idx, completitud: { completo, recibidos, total, avisos }, diagnosticoNodos: R.diagnosticoNodos || null }, extra));
 }
 
-module.exports = { claseDe, canonVisor, extraeModelo, eligeVista, indexaArbol, aplana, numero, Resumen, clasificadores, cadena, leeManifiesto, leeBaseSdb, preparando, descargaDerivado, Indice, nombresComoVisor, llenHuecoVisor };
+module.exports = { archivoDeArbol, claseDe, canonVisor, extraeModelo, eligeVista, indexaArbol, aplana, numero, Resumen, clasificadores, cadena, leeManifiesto, leeBaseSdb, preparando, descargaDerivado, Indice, nombresComoVisor, llenHuecoVisor };
