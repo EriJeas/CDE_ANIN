@@ -101,12 +101,15 @@ function canonVisor() {
 const RX_ARCH = /\/ ?(source file|archivo de origen)$/;
 /* v0.35.2 · EL MODELO DE UN ELEMENTO cuando lo que declara es una SESIÓN. Un modelo de coordinación creado en la nube de Autodesk (y cualquier vista
    agregada) no nace de un archivo: sus elementos declaran como archivo de origen la sesión («ACC.svf?acmsession=…»), la misma para todos, y el federado
-   parecía un solo modelo. En ese caso el modelo sale del árbol: el primer antecesor con nombre de archivo que no sea una sesión y, si ninguno lo tiene,
+   parecía un solo modelo. En ese caso el modelo sale del árbol: el archivo más profundo de los que encabezan la rama (en un NWD federado, el modelo que
+   aporta el elemento y no el federado) y, si ninguno tiene nombre de archivo,
    el nodo que cuelga de la raíz (cada modelo que compone la vista), siempre que el elemento esté más abajo. Lo que ya declaraba un archivo real, y los
    modelos sin sesión, quedan exactamente como estaban. Pura. */
 const RX_SESION = /\.svf2?(\?|$)|[?&]acmsession=/i;
 function archivoDeArbol(nombres, esArchivo, declarado) {
   const d = String(declarado || '').trim(); if (d && !RX_SESION.test(d)) return d;
+  if (d) { /* declara una sesión: de los archivos encadenados desde la raíz (federado.nwd › arquitectura.nwc › …) vale el más profundo, que es el modelo que aporta el elemento */
+    let ult = '', visto = false; for (const n of nombres) { const es = esArchivo(n) && !RX_SESION.test(n); if (es) { ult = n; visto = true; } else if (visto) break; } if (ult) return ult; }
   const a = nombres.find(n => esArchivo(n) && !RX_SESION.test(n)); if (a) return a;
   if (!d && !(nombres[0] && RX_SESION.test(nombres[0]))) return '';
   const i = nombres[0] && RX_SESION.test(nombres[0]) ? 1 : (nombres.length > 2 ? 1 : 0), n = String(nombres[i] || '').trim();
