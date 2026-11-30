@@ -228,11 +228,12 @@ export function monta(V) {
     const celQ = (x) => x.q.map((v, j) => QT[j] ? '<td>' + ((x.qv || [])[j] === VARIOS ? '<span class="pista">(varios)</span>' : esc((x.qv || [])[j] || '')) + '</td><td></td>' : '<td class="num">' + f2(v) + '</td><td class="pista">' + esc((R.unidades[j] || [])[0] || '') + '</td>').join('');
     const titAuto = (j) => AU.cols[j] + ((AU.unidades[j] || [])[0] ? ' (' + AU.unidades[j][0] + ')' : '');
     /* v0.34.1 · al abrir una fila del último nivel salen sus ELEMENTOS, uno por fila, con su ID y sus medidas; se piden al servidor por tandas */
-    const claveE = (x) => S.pes.join('\u0002') + '\u0004' + x.ruta, idsDeFila = (x) => [...esDe(x)].sort((a, b) => a - b);
+    const claveE = (x) => S.pes.join('\u0002') + '\u0004' + [S.mod, S.cat, S.fam, S.q.trim().toLowerCase()].join('\u0002') + '\u0004' + x.ruta,   /* los filtros cambian qué elementos tiene una misma fila */
+       idsDeFila = (x) => [...esDe(x)].sort((a, b) => a - b);
     const pideElem = async (x) => { const k = claveE(x), c = EC.get(k); if (c.cargando) return; c.cargando = true; const ids = (c.ids || (c.ids = idsDeFila(x))).slice(c.filas.length, c.filas.length + TANDA);
       try { const r = await api(base0 + '-elementos', { json: { ids, cantidades: t.cantidades } }); c.filas = c.filas.concat(r.filas || []); c.error = ''; if ((r.filas || []).length < ids.length) c.fin = true; } catch (e) { c.error = e.message; } c.cargando = false; if (vivo()) pinta(); };
     const nCols = 7 + NA + nq * 2; let VF = [];   /* VF: las filas que se ven, en orden (para exportar lo mismo) */
-    const filasElem = (x) => { const k = claveE(x); let c = EC.get(k); if (!c) { c = { filas: [], cargando: false, error: '', fin: false }; EC.set(k, c); pideElem(x); }
+    const filasElem = (x) => { const k = claveE(x); let c = EC.get(k); if (!c) { c = { filas: [], cargando: false, error: '', fin: false }; EC.set(k, c); pideElem(x); } else if (c.sinPintar) { c.sinPintar = false; if (c.todas) { c.filas = c.todas.slice(0, TANDA); } else pideElem(x); }
       for (const f of c.filas) VF.push({ x, f });
       const sang = 6 + (x.nivel + 1) * 16; let h = c.filas.map(f => '<tr class="clic tpel' + (S.selE === f.e ? ' sel' : '') + '" data-e="' + f.e + '"><td class="pista">Elemento</td>' + celTxt(f.m) + '<td style="padding-left:' + sang + 'px">' + esc(f.nombre || '(sin nombre)') + '</td><td class="mono tpid">' + f.e + '</td><td>' + esc(f.f) + '</td><td>' + esc(f.tp) + '</td><td class="num">1</td>' + f.a.map(v => '<td class="num">' + (v == null ? '' : f2(v)) + '</td>').join('') + f.q.map((v, j) => QT[j] ? '<td>' + esc((f.qs || [])[j] || '') + '</td><td></td>' : '<td class="num">' + (v == null ? '' : f2(v)) + '</td><td class="pista">' + esc((R.unidades[j] || [])[0] || '') + '</td>').join('') + '</tr>').join('');
       const faltan = x.n - c.filas.length;
@@ -292,11 +293,21 @@ export function monta(V) {
     const filasVista = () => VF.map(v => v.f ? filaElem(v.x, v.f) : filaNodo(v.x));
     /* v0.34.5 · para el Excel: el desglose COMPLETO de lo filtrado (todos los niveles, y los elementos ya cargados), con el nivel de cada fila y si está
        abierta en el CDE: Excel lo arma como esquema, con sus + y −, abierto y cerrado igual que en pantalla */
-    const TOPE_XLS = 150000;
+    const TOPE_XLS = 150000, TOPE_ELEM = 50000, LOTE = 2000;
+    /* v0.34.6 · el Excel llega SIEMPRE hasta el elemento, tenga la tabla los niveles que tenga: antes de armarlo se piden al servidor los elementos de todas
+       las filas del último nivel que aún no se han abierto (por lotes de 2,000, varias filas en una misma petición). Quedan en c.todas, aparte de lo que pinta la tabla. */
+    const hojasDe = (x, out) => { if (!x.hijos.size) { if (x.ruta != null) out.push(x); } else for (const h of orden(x.hijos)) hojasDe(h, out); return out; };
+    const traeElementos = async (avisa) => {
+      const pend = [], dueno = new Map(); let hechos = 0;
+      for (const x of hojasDe(A, [])) { const k = claveE(x); let c = EC.get(k); if (!c) { c = { filas: [], cargando: false, error: '', fin: false, sinPintar: true }; EC.set(k, c); } if (!c.ids) c.ids = idsDeFila(x);
+        if (c.todas && c.todas.length >= c.ids.length) continue; if (c.filas.length >= c.ids.length) { c.todas = c.filas; continue; } c.tmp = new Map(c.filas.map(f => [f.e, f])); for (const e of c.ids) if (!c.tmp.has(e)) { pend.push(e); dueno.set(e, c); } }
+      for (let i = 0; i < pend.length; i += LOTE) { const r = await api(base0 + '-elementos', { json: { ids: pend.slice(i, i + LOTE), cantidades: t.cantidades } }); for (const f of (r.filas || [])) { const c = dueno.get(f.e); if (c) c.tmp.set(f.e, f); } hechos = Math.min(pend.length, i + LOTE); if (avisa) avisa(hechos, pend.length); if (!vivo()) throw new Error('Se cerró la tabla antes de terminar.'); }
+      for (const c of new Set(dueno.values())) { c.todas = c.ids.map(e => c.tmp.get(e)).filter(Boolean); c.tmp = null; }
+    };
     const desglose = () => { const filas = [], niveles = [], abiertas = [], negritas = [], q = S.q.trim(); let corto_ = false;
       const baja = (x) => { if (filas.length >= TOPE_XLS) { corto_ = true; return; } const hoja = !x.hijos.size, ab = S.abiertos.has(x.ruta) || (!!q && !hoja); filas.push(filaNodo(x)); niveles.push(x.nivel); abiertas.push(ab); negritas.push(x.nivel === 0);
         if (!hoja) { for (const h of orden(x.hijos)) baja(h); return; }
-        const c = EC.get(claveE(x)); if (c) for (const f of c.filas) { if (filas.length >= TOPE_XLS) { corto_ = true; break; } filas.push(filaElem(x, f)); niveles.push(x.nivel + 1); abiertas.push(false); negritas.push(false); } };
+        const c = EC.get(claveE(x)); if (c) for (const f of (c.todas || c.filas)) { if (filas.length >= TOPE_XLS) { corto_ = true; break; } filas.push(filaElem(x, f)); niveles.push(x.nivel + 1); abiertas.push(false); negritas.push(false); } };
       for (const x of orden(A.hijos)) baja(x); return { filas, niveles, abiertas, negritas, cortado: corto_ }; };
     const totalVista = () => ['', '', 'Total' + (filtrosTxt().length ? ' · ' + filtrosTxt().join(' · ') : ''), '', '', '', A.n].concat(autoNodo(A), qNodo(A));
     { const selM = w.querySelector('#tvMod'), selC = w.querySelector('#tvCat'), selF = w.querySelector('#tvFam'), cuenta = (campo, solo) => { const m = new Map(); for (const h of R.hojas) { if (campo !== 'm' && S.mod && (h.m || '') !== S.mod) continue; if (solo && (h.c || '') !== S.cat) continue; const k = h[campo] || ''; m.set(k, (m.get(k) || 0) + h.n); } return [...m.entries()].sort((a, b) => ordenTxt(a[0], b[0])); };
@@ -317,10 +328,13 @@ export function monta(V) {
     w.querySelector('#tvXls').onclick = async (ev) => {
       const b = ev.currentTarget; b.disabled = true;
       try {
-        const m = await import('./excel-anin.js?v=345'); let logo = null; try { const r = await fetch('img/anin-logo.png'); if (r.ok) logo = new Uint8Array(await r.arrayBuffer()); } catch (e) {}
-        const sel = document.querySelector('.vtop select'), modelo = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : '', pry = document.querySelector('.vtop .pastilla'), quien = document.querySelector('.vtop .quien span:last-child'), fs = filtrosTxt(), D = desglose(), filas = D.filas;
+        const m = await import('./excel-anin.js?v=346'); let logo = null; try { const r = await fetch('img/anin-logo.png'); if (r.ok) logo = new Uint8Array(await r.arrayBuffer()); } catch (e) {}
+        const sel = document.querySelector('.vtop select'), modelo = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : '', pry = document.querySelector('.vtop .pastilla'), quien = document.querySelector('.vtop .quien span:last-child'), fs = filtrosTxt(); let conElem = true;
+        if (A.n > TOPE_ELEM) { conElem = false; if (!confirm('Lo que hay en la tabla suma ' + num(A.n) + ' elementos. El Excel lleva el detalle elemento por elemento hasta ' + num(TOPE_ELEM) + '.\n\nAceptar: exportar todos los niveles (y solo los elementos que ya abriste).\nCancelar: volver a la tabla para filtrar por modelo, categoría, familia, sector o búsqueda y exportar con todos sus elementos.')) { b.disabled = false; return; } }
+        const rot = b.textContent; if (conElem) { try { await traeElementos((h, n) => { b.textContent = 'Excel · ' + num(h) + ' de ' + num(n) + ' elementos…'; }); } finally { b.textContent = rot; } }
+        const D = desglose(), filas = D.filas;
         const datos = m.libroAnin({ titulo: t.nombre || 'Tabla de planificación', hoja: 'Tabla', logo, columnas: colsExp(), filas, negritas: D.negritas, niveles: D.niveles, abiertas: D.abiertas, total: totalVista(),
-          contexto: [[pry ? 'Proyecto: ' + pry.textContent.trim() : '', modelo ? 'Modelo: ' + modelo : '', new Date().toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' }), quien ? quien.textContent.trim() : ''].filter(Boolean).join(' · '), 'Filtros: ' + (fs.length ? fs.join(' · ') : 'ninguno') + ' · ' + num(filas.length) + ' fila(s) con todos los niveles: se abren y se cierran con los botones + y − del margen izquierdo, igual que en el CDE' + (D.cortado ? ' · la tabla se cortó en ' + num(TOPE_XLS) + ' filas: filtra para exportar el resto' : '')] });
+          contexto: [[pry ? 'Proyecto: ' + pry.textContent.trim() : '', modelo ? 'Modelo: ' + modelo : '', new Date().toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' }), quien ? quien.textContent.trim() : ''].filter(Boolean).join(' · '), 'Filtros: ' + (fs.length ? fs.join(' · ') : 'ninguno') + ' · ' + num(filas.length) + ' fila(s) con todos los niveles' + (conElem ? ', hasta el elemento' : ' (sin el detalle por elemento: son más de ' + num(TOPE_ELEM) + ')') + ': se abren y se cierran con los botones + y − del margen izquierdo, igual que en el CDE' + (D.cortado ? ' · la tabla se cortó en ' + num(TOPE_XLS) + ' filas: filtra para exportar el resto' : '')] });
         descarga(base + '.xlsx', datos, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       } catch (e) { alert('No se pudo generar el Excel: ' + e.message); }
       b.disabled = false;
