@@ -3,7 +3,8 @@
  * este módulo arma el .xlsx completo: cabecera con el logotipo y el nombre de la entidad, título, datos de contexto, filtros aplicados y los
  * datos como TABLA de Excel (con sus botones de filtro), fila de totales y encabezado inmovilizado. Usa solo el empaquetador ZIP de esa librería.
  *
- *   libroAnin({ titulo, contexto: [texto…], columnas: [{ t, tipo: 's'|'n'|'i', ancho }], filas: [[…]], negritas: [bool…], total: […]|null, hoja, logo: Uint8Array|null })
+ *   libroAnin({ titulo, contexto: [texto…], columnas: [{ t, tipo: 's'|'n'|'i', ancho }], filas: [[…]], negritas: [bool…], total: […]|null, hoja, logo: Uint8Array|null,
+ *               niveles: [0…7] (v0.34.5: esquema de filas, con los botones + y − de Excel), abiertas: [bool…] (si la fila muestra sus hijas) })
  *   → Uint8Array con el archivo.
  */
 const AZUL = '17304F', ROJO = 'DF0B19';
@@ -58,12 +59,16 @@ export function libroAnin(o) {
   r += '<row r="2" ht="26" customHeight="1">' + vacia('A2', 0) + texto('B2', o.titulo || 'Tabla de planificación', 2) + '</row>';
   contexto.forEach((t, i) => { r += '<row r="' + (3 + i) + '" ht="15" customHeight="1">' + (i === 0 ? vacia('A3', 0) + texto('B3', t, 3) : texto('A' + (3 + i), t, 3)) + '</row>'; });
   r += '<row r="' + filaCab + '" ht="30" customHeight="1">' + cab.map((t, i) => texto(letra(i) + filaCab, t, 4)).join('') + '</row>';
-  filas.forEach((f, k) => { const n = f0 + k, neg = !!(o.negritas && o.negritas[k]); r += '<row r="' + n + '">' + cols.map((c, i) => celda(letra(i) + n, f[i], c, neg)).join('') + '</row>'; });
+  /* esquema: cada fila lleva su nivel; una fila queda oculta si alguna de sus antecesoras está cerrada, y la cerrada lleva la marca que pinta el + */
+  const NV = Array.isArray(o.niveles) && o.niveles.length === filas.length ? o.niveles.map(n => Math.max(0, Math.min(7, n | 0))) : null, AB = o.abiertas || [], pila = []; let maxNv = 0;
+  filas.forEach((f, k) => { const n = f0 + k, neg = !!(o.negritas && o.negritas[k]); let attr = '';
+    if (NV) { const nv = NV[k]; pila.length = nv; const oculta = pila.some(a => !a), tieneHijas = k + 1 < filas.length && NV[k + 1] > nv; pila[nv] = !!AB[k]; if (nv > maxNv) maxNv = nv; attr = (nv ? ' outlineLevel="' + nv + '"' : '') + (oculta ? ' hidden="1"' : '') + (tieneHijas && !AB[k] ? ' collapsed="1"' : ''); }
+    r += '<row r="' + n + '"' + attr + '>' + cols.map((c, i) => celda(letra(i) + n, f[i], c, neg)).join('') + '</row>'; });
   if (o.total) { const n = fN + 1; r += '<row r="' + n + '" ht="18" customHeight="1">' + cols.map((c, i) => { const v = o.total[i], ref = letra(i) + n; return v === '' || v == null ? vacia(ref, 11) : (typeof v === 'number' && c.tipo !== 's' ? numero(ref, v, c.tipo === 'i' ? 13 : 12) : texto(ref, v, 11)); }).join('') + '</row>'; }
   const combina = ['B1:' + ult + '1', 'B2:' + ult + '2'].concat(contexto.map((t, i) => (i === 0 ? 'B3' : 'A' + (3 + i)) + ':' + ult + (3 + i))).filter(() => nC > 2);
   const hojaXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-    '<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="' + filaCab + '" topLeftCell="A' + f0 + '" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A' + f0 + '" sqref="A' + f0 + '"/></sheetView></sheetViews>' +
-    '<sheetFormatPr defaultRowHeight="14.25"/><cols>' + cols.map((c, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + Math.max(6, Math.min(70, c.ancho || 14)) + '" customWidth="1"/>').join('') + '</cols>' +
+    (NV ? '<sheetPr><outlinePr summaryBelow="0" summaryRight="0"/></sheetPr>' : '') + '<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="' + filaCab + '" topLeftCell="A' + f0 + '" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A' + f0 + '" sqref="A' + f0 + '"/></sheetView></sheetViews>' +
+    '<sheetFormatPr defaultRowHeight="14.25"' + (NV && maxNv ? ' outlineLevelRow="' + maxNv + '"' : '') + '/><cols>' + cols.map((c, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + Math.max(6, Math.min(70, c.ancho || 14)) + '" customWidth="1"/>').join('') + '</cols>' +
     '<sheetData>' + r + '</sheetData>' + (combina.length ? '<mergeCells count="' + combina.length + '">' + combina.map(m => '<mergeCell ref="' + m + '"/>').join('') + '</mergeCells>' : '') +
     '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToHeight="0"/>' + (logo ? '<drawing r:id="rId2"/>' : '') + '<tableParts count="1"><tablePart r:id="rId1"/></tableParts></worksheet>';
   const tabla = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="TablaPlanificacion" displayName="TablaPlanificacion" ref="A' + filaCab + ':' + ult + fN + '" totalsRowShown="0">' +

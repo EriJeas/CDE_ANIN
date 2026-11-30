@@ -290,6 +290,14 @@ export function monta(V) {
     const filaNodo = (x) => [corto(t.grupos[x.nivel]), txtV(x.m), '  '.repeat(x.nivel) + (x.k || '(sin valor)'), x.n === 1 ? String(primerId(x)) : primerId(x) + ' (+' + (x.n - 1) + ')', txtV(x.f), txtV(x.tp), x.n].concat(autoNodo(x), qNodo(x));
     const filaElem = (x, f) => ['Elemento', f.m || '', '  '.repeat(x.nivel + 1) + (f.nombre || '(sin nombre)'), String(f.e), f.f || '', f.tp || '', 1].concat(f.a.map(v => v == null ? '' : r3(v)), f.q.flatMap((v, j) => QT[j] ? [(f.qs || [])[j] || '', ''] : [v == null ? '' : r3(v), (R.unidades[j] || [])[0] || '']));
     const filasVista = () => VF.map(v => v.f ? filaElem(v.x, v.f) : filaNodo(v.x));
+    /* v0.34.5 · para el Excel: el desglose COMPLETO de lo filtrado (todos los niveles, y los elementos ya cargados), con el nivel de cada fila y si está
+       abierta en el CDE: Excel lo arma como esquema, con sus + y −, abierto y cerrado igual que en pantalla */
+    const TOPE_XLS = 150000;
+    const desglose = () => { const filas = [], niveles = [], abiertas = [], negritas = [], q = S.q.trim(); let corto_ = false;
+      const baja = (x) => { if (filas.length >= TOPE_XLS) { corto_ = true; return; } const hoja = !x.hijos.size, ab = S.abiertos.has(x.ruta) || (!!q && !hoja); filas.push(filaNodo(x)); niveles.push(x.nivel); abiertas.push(ab); negritas.push(x.nivel === 0);
+        if (!hoja) { for (const h of orden(x.hijos)) baja(h); return; }
+        const c = EC.get(claveE(x)); if (c) for (const f of c.filas) { if (filas.length >= TOPE_XLS) { corto_ = true; break; } filas.push(filaElem(x, f)); niveles.push(x.nivel + 1); abiertas.push(false); negritas.push(false); } };
+      for (const x of orden(A.hijos)) baja(x); return { filas, niveles, abiertas, negritas, cortado: corto_ }; };
     const totalVista = () => ['', '', 'Total' + (filtrosTxt().length ? ' · ' + filtrosTxt().join(' · ') : ''), '', '', '', A.n].concat(autoNodo(A), qNodo(A));
     { const selM = w.querySelector('#tvMod'), selC = w.querySelector('#tvCat'), selF = w.querySelector('#tvFam'), cuenta = (campo, solo) => { const m = new Map(); for (const h of R.hojas) { if (campo !== 'm' && S.mod && (h.m || '') !== S.mod) continue; if (solo && (h.c || '') !== S.cat) continue; const k = h[campo] || ''; m.set(k, (m.get(k) || 0) + h.n); } return [...m.entries()].sort((a, b) => ordenTxt(a[0], b[0])); };
       const llena = (sel, lista, val, todas) => { sel.innerHTML = '<option value="">' + todas + ' (' + num(lista.length) + ')</option>' + lista.map(([k, n]) => '<option value="' + esc(k || '\u0005') + '"' + (k === val && val ? ' selected' : '') + '>' + esc(k || '(sin valor)') + ' · ' + num(n) + '</option>').join(''); sel.disabled = false; };
@@ -309,10 +317,10 @@ export function monta(V) {
     w.querySelector('#tvXls').onclick = async (ev) => {
       const b = ev.currentTarget; b.disabled = true;
       try {
-        const m = await import('./excel-anin.js?v=344'); let logo = null; try { const r = await fetch('img/anin-logo.png'); if (r.ok) logo = new Uint8Array(await r.arrayBuffer()); } catch (e) {}
-        const sel = document.querySelector('.vtop select'), modelo = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : '', pry = document.querySelector('.vtop .pastilla'), quien = document.querySelector('.vtop .quien span:last-child'), fs = filtrosTxt(), filas = filasVista();
-        const datos = m.libroAnin({ titulo: t.nombre || 'Tabla de planificación', hoja: 'Tabla', logo, columnas: colsExp(), filas, negritas: VF.map(v => !v.f && v.x.nivel === 0), total: totalVista(),
-          contexto: [[pry ? 'Proyecto: ' + pry.textContent.trim() : '', modelo ? 'Modelo: ' + modelo : '', new Date().toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' }), quien ? quien.textContent.trim() : ''].filter(Boolean).join(' · '), 'Filtros: ' + (fs.length ? fs.join(' · ') : 'ninguno') + ' · ' + num(filas.length) + ' fila(s), como se ven en la tabla del CDE'] });
+        const m = await import('./excel-anin.js?v=345'); let logo = null; try { const r = await fetch('img/anin-logo.png'); if (r.ok) logo = new Uint8Array(await r.arrayBuffer()); } catch (e) {}
+        const sel = document.querySelector('.vtop select'), modelo = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : '', pry = document.querySelector('.vtop .pastilla'), quien = document.querySelector('.vtop .quien span:last-child'), fs = filtrosTxt(), D = desglose(), filas = D.filas;
+        const datos = m.libroAnin({ titulo: t.nombre || 'Tabla de planificación', hoja: 'Tabla', logo, columnas: colsExp(), filas, negritas: D.negritas, niveles: D.niveles, abiertas: D.abiertas, total: totalVista(),
+          contexto: [[pry ? 'Proyecto: ' + pry.textContent.trim() : '', modelo ? 'Modelo: ' + modelo : '', new Date().toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' }), quien ? quien.textContent.trim() : ''].filter(Boolean).join(' · '), 'Filtros: ' + (fs.length ? fs.join(' · ') : 'ninguno') + ' · ' + num(filas.length) + ' fila(s) con todos los niveles: se abren y se cierran con los botones + y − del margen izquierdo, igual que en el CDE' + (D.cortado ? ' · la tabla se cortó en ' + num(TOPE_XLS) + ' filas: filtra para exportar el resto' : '')] });
         descarga(base + '.xlsx', datos, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       } catch (e) { alert('No se pudo generar el Excel: ' + e.message); }
       b.disabled = false;
