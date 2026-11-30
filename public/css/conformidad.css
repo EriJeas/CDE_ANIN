@@ -28,3 +28,17 @@ h2 { font-size: 15px; color: #9fb2c4; font-weight: 600; margin: 18px 2px 6px; }
 .pie { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #132434; border-top: 1px solid #2a4258; display: flex; gap: 10px; max-width: 100%; }
 .pie .bot { flex: 1; }
 @media (min-width: 700px) { body { font-size: 17px; } }
+
+/* v0.36.0 · registro de calidad (formatos), equipos y firmas */
+main { max-width: 980px; }
+.pf-sec { margin: 0 0 14px; } .pf-sec > b { display: block; margin-bottom: 8px; }
+.pf-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; } .pf-campos label span { display: block; font-size: 14px; color: #9fb2c4; margin-bottom: 4px; }
+.pf-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table.pf-chk, table.pf-tab { border-collapse: collapse; width: 100%; font-size: 14px; } .pf-chk th, .pf-chk td, .pf-tab th, .pf-tab td { border: 1px solid #2a4258; padding: 6px; vertical-align: middle; text-align: left; }
+.pf-chk th, .pf-tab th { background: #0f1b26; font-weight: 600; font-size: 13px; } .pf-r { text-align: center !important; width: 44px; } .pf-r input { width: 22px; height: 22px; }
+.pf-chk td input[type=text] { min-height: 38px; padding: 6px 8px; min-width: 110px; } .pf-tab td input { min-height: 38px; padding: 6px; min-width: 92px; width: 100%; } .pf-tab output { white-space: nowrap; font-weight: 600; }
+.pf-nota { font-size: 13px; color: #9fb2c4; margin: 6px 0 0; } .pf-total { font-weight: 600; margin: 8px 0 0; }
+.pf-res { border-radius: 10px; padding: 10px 12px; background: #0f1b26; border: 1px solid #2a4258; } .pf-res ul { margin: 6px 0 0 18px; padding: 0; font-size: 14px; }
+.pf-res.pf-c { border-color: #3fa34d; } .pf-res.pf-nc { border-color: #e24b4a; } output.pf-nc, .pf-res.pf-nc b { color: #ff8a80; } output.pf-c { color: #7bd88a; }
+label.eq { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid #1d3145; } label.eq input { width: 22px; height: 22px; margin-top: 2px; flex: none; } small.mal { color: #ff8a80; }
+.firma { padding: 10px 0; border-bottom: 1px solid #1d3145; } .firma .botones input { flex: 2; min-width: 180px; } .firma .bot { flex: 1; min-width: 110px; }
