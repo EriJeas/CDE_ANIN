@@ -12,6 +12,7 @@ export function monta(V) {
   const ORDEN = ['codigo', 'descripcion', 'sector', 'inicio', 'fin', 'inicioReal', 'finReal'];
   const ROT = { codigo: 'Partida o referencia', descripcion: 'Descripción de la actividad', sector: 'Sector, bloque o frente', inicio: 'Inicio (línea base)', fin: 'Fin (línea base)', inicioReal: 'Inicio real', finReal: 'Fin real' };
   const PISTA = { codigo: /partida|codigo|código|wbs|edt|referencia|item|ítem/i, descripcion: /descrip|actividad|nombre.*partida|partida(?!.*cod)/i, sector: /sector|bloque|zona|frente|ambiente/i, inicio: /(inicio|comienzo|start|fecha.*ini)(?!.*real)/i, fin: /(fin|termino|término|finish|end|fecha.*fin)(?!.*real)/i, inicioReal: /(inicio|comienzo|start).*real|real.*(inicio|start)|actual.*start/i, finReal: /(fin|termino|término|finish|end).*real|real.*(fin|finish)|actual.*(finish|end)/i };
+  const LIN = { avance: { t: 'Avance', titulo: 'Avance de obra', est: ['ejecutado', 'curso', 'atrasado', 'iniciar'], color: '#3fa34d' }, pend: { t: 'Pendiente', titulo: 'Trabajo pendiente', est: ['pendiente'], color: '#8a99a8' } };   // v0.35.5 · las dos líneas de reproducción
   const EST = { ejecutado: ['Ejecutado', '#3fa34d'], curso: ['En ejecución', '#f0a030'], atrasado: ['Atrasado', '#e24b4a'], iniciar: ['Debió iniciar', '#e6c229'], pendiente: ['Pendiente', '#8a99a8'], sinfecha: ['Sin fecha', '#6b7480'] };
   const PES = [['modelos', '1 · Modelos'], ['estructura', '2 · Estructura'], ['cronograma', '3 · Cronograma'], ['lookahead', '4 · Lookahead'], ['metrado', '5 · Metrado'], ['sectores', '6 · Sectores'], ['alertas', '7 · Alertas'], ['seguimiento', '8 · Seguimiento']];
 
@@ -30,7 +31,7 @@ export function monta(V) {
   const lunes = (n) => n - ((n + 3) % 7), hoy = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
   const corto = (c) => !c ? '' : c.tipo === 'dim' ? V.DIMS[c.dim] : c.nombre.replace(/^.*\/\s*/, '');
 
-  const L = { cfg: null, puede: false, quien: '', vid: '', H: [], A: [], est: new Set(), soloRC: false, rc: null, cargado: false, error: '', pest: 'lookahead', corte: hoy(), color: false, sel: '', q: '', sucio: false, w: null, reloj: null, faltan: [] };
+  const L = { cfg: null, puede: false, quien: '', vid: '', H: [], A: [], est: new Set(), soloRC: false, rc: null, cargado: false, error: '', pest: 'lookahead', modo: '', corte: hoy(), color: false, sel: '', q: '', sucio: false, w: null, reloj: null, faltan: [] };
   const cfg0 = () => ({ campos: {}, semanas: 6, reales: {}, protocolos: {}, sinModelos: [], numerados: true });
   const base = () => '/api/modelos/' + PID + '/' + V.VID + '/tabla-planificacion';
   const vivo = () => !!(L.w && document.body.contains(L.w));
@@ -115,8 +116,14 @@ export function monta(V) {
 
   // ---------- modelo: aislar y colorear ----------
   const aisla = (acts, k) => { L.sel = k || ''; const s = esDe(acts); if (s.size) V.muestraSolo(s, true); };
-  function colorea() { if (!L.color) { V.TINTES = new Map(); V.aplicaTintes(); return; } const T = new Map(), rgb = {}, PRI = { sinfecha: 0, ejecutado: 1, pendiente: 2, iniciar: 3, curso: 4, atrasado: 5 }, P2 = new Map(); for (const k in EST) rgb[k] = V.hexLin(EST[k][1]);
-    for (const a of L.A) for (const h of a.hojas) { const est = estadoH(a, h, L.corte), p = PRI[est]; for (const e of h.es) { const q = P2.get(e); if (q == null || p > q) { P2.set(e, p); T.set(e, rgb[est]); } } }   /* una pieza con varias actividades toma el estado más urgente */
+  /* v0.35.5 · con una línea de reproducción activa (L.modo) solo se ven sus piezas: «avance» = ejecutado, en ejecución, atrasado y debió iniciar; «pend» = pendiente.
+     Lo demás se oculta (no queda en gris tapando el avance). Sin línea activa, se colorea todo como antes. */
+  function colorea() { const suelta = () => { if (L.modoVis) { L.modoVis = false; V.muestraSolo(null, false); } };
+    if (!L.color) { suelta(); V.TINTES = new Map(); V.aplicaTintes(); return; } const T = new Map(), rgb = {}, PRI = { sinfecha: 0, ejecutado: 1, pendiente: 2, iniciar: 3, curso: 4, atrasado: 5 }, P2 = new Map(), E2 = new Map(); for (const k in EST) rgb[k] = V.hexLin(EST[k][1]);
+    for (const a of L.A) for (const h of a.hojas) { const est = estadoH(a, h, L.corte), p = PRI[est]; for (const e of h.es) { const q = P2.get(e); if (q == null || p > q) { P2.set(e, p); E2.set(e, est); } } }   /* una pieza con varias actividades toma el estado más urgente */
+    const lin = LIN[L.modo];
+    if (lin) { const ver = new Set(); for (const [e, est] of E2) if (lin.est.includes(est)) { ver.add(e); T.set(e, rgb[est]); } V.muestraSolo(ver, false); L.modoVis = true; }
+    else { suelta(); for (const [e, est] of E2) T.set(e, rgb[est]); }
     V.TINTES = T; V.aplicaTintes(); }
 
   // ---------- la ventana del lookahead: semanas desde el lunes de la fecha de corte ----------
@@ -248,7 +255,7 @@ export function monta(V) {
     const hayDatos = L.cargado && L.obraIni != null, pest = !L.cargado && L.pest !== 'estructura' ? 'estructura' : L.pest;
     w.querySelector('#laPes').innerHTML = PES.map(([k, t]) => '<button data-pes="' + k + '"' + (k === pest ? ' class="activa"' : '') + (!L.cargado && k !== 'estructura' ? ' disabled' : '') + '>' + t + '</button>').join('');
     w.querySelector('#laBarra').classList.toggle('oculto', !hayDatos);
-    if (hayDatos) { w.querySelector('#laCorte').value = aISO(L.corte); w.querySelector('#laSem').value = String(L.cfg.semanas || 6); w.querySelector('#laAtras').value = String(L.cfg.atras == null ? 99 : L.cfg.atras); const t = w.querySelector('#laTiempo'), s0 = lunes(L.obraIni); t.max = String(Math.max(1, Math.ceil((L.obraFin - s0 + 1) / 7))); t.value = String(Math.min(+t.max, Math.max(1, semanaN(L.corte)))); w.querySelector('#laTiempoTxt').textContent = 'S' + semanaN(L.corte) + ' · ' + fch(L.corte); w.querySelector('#laColor').classList.toggle('activo', L.color); }
+    if (hayDatos) { w.querySelector('#laCorte').value = aISO(L.corte); w.querySelector('#laSem').value = String(L.cfg.semanas || 6); w.querySelector('#laAtras').value = String(L.cfg.atras == null ? 99 : L.cfg.atras); const s0 = lunes(L.obraIni); w.querySelectorAll('.laT').forEach(t => { t.max = String(Math.max(1, Math.ceil((L.obraFin - s0 + 1) / 7))); t.value = String(Math.min(+t.max, Math.max(1, semanaN(L.corte)))); }); w.querySelectorAll('.lalin').forEach(d => d.classList.toggle('activa', L.color && d.dataset.lin === L.modo)); w.querySelector('#laTiempoTxt').textContent = 'S' + semanaN(L.corte) + ' · ' + fch(L.corte); w.querySelector('#laColor').classList.toggle('activo', L.color); }
     let cuerpo; try { cuerpo = L.error ? '<p class="tpmal">' + esc(L.error) + '</p>' : VISTAS[pest](); } catch (e) { cuerpo = '<p class="tpmal">No se pudo armar esta pestaña: ' + esc(e.message) + '</p>'; }
     w.querySelector('#laCuerpo').innerHTML = cuerpo;
     w.querySelectorAll('#laPes button').forEach(b => b.onclick = () => { L.pest = b.dataset.pes; L.sel = ''; pinta(); });
@@ -272,12 +279,44 @@ export function monta(V) {
     const bA = w.querySelector('#laAgr'); if (bA) bA.onclick = () => w.querySelector('#laCurva').classList.toggle('grande');
   }
   async function corre(msg) { if (!listo()) { if (msg) msg('Elige al menos la partida y las dos fechas de línea base.'); return; } L.error = ''; try { await calcula(msg); if (!vivo()) return; if (L.obraIni != null && (L.corte < L.obraIni - 7 || L.corte > L.obraFin + 7)) L.corte = L.obraIni; if (L.pest === 'estructura' && L.obraIni != null) L.pest = 'lookahead'; if (L.obraIni == null) L.pest = 'alertas'; } catch (e) { L.error = 'No se pudo calcular: ' + e.message; L.cargado = false; } colorea(); pinta(); }
-  const para = () => { if (L.reloj) { clearInterval(L.reloj); L.reloj = null; } const b = L.w && L.w.querySelector('#laPlay'); if (b) b.textContent = '▶'; };
+  const para = () => { if (L.reloj) { clearInterval(L.reloj); L.reloj = null; } if (L.w) L.w.querySelectorAll('[data-play]').forEach(b => { b.textContent = '▶'; }); };
+
+  // ---------- v0.35.5 · el video de una línea: el modelo en cada semana y el avance del metrado ----------
+  const UND0 = { 0: 'm²', 2: 'm³', 3: 'm' };
+  const cant = (x, h) => x.j < 0 ? h.n : ((h.an[x.j] || 0) > 0 ? h.a[x.j] : 0);
+  /** Las partidas (código + descripción) con la medida en que se cuentan: la que traen más piezas entre volumen, área y longitud; si ninguna, piezas. */
+  function partidas() { const AU = L.auto || { cols: [], unidades: [] }, J = [2, 0, 3].filter(j => AU.cols[j]), m = new Map();
+    for (const a of L.A) { if (a.ini === '' || a.fin === '') continue; const k = a.cod + '\u0001' + a.des; let x = m.get(k); if (!x) { x = { cod: a.cod, des: a.des, acts: [], peso: J.map(() => 0) }; m.set(k, x); } x.acts.push(a); for (const h of a.hojas) J.forEach((j, i) => { if (((h.an || [])[j] || 0) > 0) x.peso[i] += h.n; }); }
+    for (const x of m.values()) { let mi = -1, mp = 0; x.peso.forEach((p, i) => { if (p > mp) { mp = p; mi = i; } }); x.j = mi < 0 ? -1 : J[mi]; x.und = x.j < 0 ? 'und' : ((AU.unidades[x.j] || [])[0] || UND0[x.j]); x.tot = 0; for (const a of x.acts) for (const h of a.hojas) x.tot += cant(x, h); }
+    return [...m.values()]; }
+  /** Lo que muestra el panel del video en una fecha: piezas por estado y, por partida, lo ejecutado acumulado («avance») o lo que falta («pend»). */
+  function datosVideo(modo, P, corte) { const cnt = {}, filas = [], avance = modo === 'avance', por = (a, b) => (a.x.cod || '').localeCompare(b.x.cod || '', 'es', { numeric: true }); for (const k in EST) cnt[k] = 0;
+    for (const x of P) { let q = 0, ult = -1e9, prox = 1e9, abierta = false;
+      for (const a of x.acts) for (const h of a.hojas) { const est = estadoH(a, h, corte); cnt[est] += h.n;
+        if (avance) { if (est === 'ejecutado') { q += cant(x, h); const r = realH(a, h); if (r.fin !== '' && r.fin > ult) ult = r.fin; } else if (est !== 'pendiente') abierta = true; }
+        else if (est === 'pendiente') { q += cant(x, h); if (a.ini < prox) prox = a.ini; } }
+      if (avance ? (q > 0 || abierta) : q > 0) filas.push({ x, q, ult, prox }); }
+    filas.sort(avance ? (a, b) => b.ult - a.ult || por(a, b) : (a, b) => a.prox - b.prox || por(a, b));
+    return { fecha: fch(corte), semana: 'Semana ' + semanaN(corte), tiempo: L.obraFin > L.obraIni ? (corte - L.obraIni) / (L.obraFin - L.obraIni) : 1, chips: LIN[modo].est.map(k => ({ t: EST[k][0], color: EST[k][1], n: num(cnt[k]) + ' piezas' })),
+      colCant: avance ? 'Ejecutado' : 'Pendiente', pie: avance ? 'Barra: ejecutado sobre el total de la partida · primero lo más reciente' : 'Barra: pendiente sobre el total de la partida · primero lo que inicia antes', vacio: avance ? 'Aún no hay partidas en ejecución a esta fecha.' : 'No queda trabajo pendiente a esta fecha.',
+      filas: filas.map(f => ({ cod: f.x.cod, des: f.x.des || f.x.cod, cant: f.x.j < 0 ? num(Math.round(f.q)) : (f2(f.q) || '0.00'), und: f.x.und, parte: f.x.tot > 0 ? f.q / f.x.tot : null, nuevo: avance && f.ult > corte - 7 })) }; }
+  async function video(modo) { const w = L.w, caja = w && w.querySelector('#laVidEst'), txt = w && w.querySelector('#laVidTxt'), no = w && w.querySelector('#laVidNo'); if (!caja || L.grabando || L.obraFin == null) return;
+    para(); caja.classList.remove('oculto'); const dice = (t, mal) => { txt.textContent = t; txt.classList.toggle('tpaviso', !!mal); };
+    if (!V.captura) { no.classList.add('oculto'); return dice('Este visor no entrega la imagen del modelo: el video no está disponible aquí.', true); }
+    const c0 = L.corte, m0 = L.modo, col0 = L.color, G = L.grabando = { cancela: false }; no.classList.remove('oculto'); no.onclick = () => { G.cancela = true; dice('Cancelando…'); }; w.querySelectorAll('[data-video],[data-play],.laT').forEach(b => { b.disabled = true; });
+    try { dice('Preparando el video…'); const M = await import('./visor-video4d.js?v=355'), s0 = lunes(L.obraIni), N = Math.min(520, Math.max(1, Math.ceil((L.obraFin - s0 + 1) / 7))), P = partidas(), lin = LIN[modo], x = (V.LISTA || []).find(l => l.vid === V.VID) || {};
+      L.modo = modo; L.color = true;
+      const r = await M.graba({ proyecto: (V.PROY && V.PROY.nombre) || '', modelo: x.contenedor || x.nombre || x.archivo || '', linea: lin.titulo, color: lin.color, pasos: N, captura: (a, b) => V.captura(a, b), cancelado: () => G.cancela,
+        alPaso: (i) => { L.corte = s0 + i * 7 + 6; colorea(); return datosVideo(modo, P, L.corte); }, alAvance: (i, n, f) => { if (!G.cancela) dice('Generando el video «' + lin.t + '» · semana ' + i + ' de ' + n + ' · ' + f + ' · deja esta pestaña a la vista'); } });
+      const nombre = 'lookahead-' + (modo === 'avance' ? 'avance' : 'pendiente') + '-' + String(x.contenedor || x.nombre || 'modelo').replace(/[^\w.-]+/g, '_').slice(0, 80) + '.mp4', a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      dice('Video listo: ' + nombre + ' · ' + r.formato + ' · ' + Math.round(r.segundos) + ' s · ' + (r.blob.size / 1048576).toFixed(1) + ' MB.' + (r.aviso ? ' ' + r.aviso : ''), !!r.aviso);
+    } catch (e) { dice(e.cancelado ? 'Video cancelado.' : 'No se pudo generar el video: ' + (e.message || e), !e.cancelado); }
+    finally { L.grabando = null; no.classList.add('oculto'); L.corte = c0; L.modo = m0; L.color = col0; if (vivo()) { w.querySelectorAll('[data-video],[data-play],.laT').forEach(b => { b.disabled = false; }); colorea(); pinta(); } } }
 
   async function excel() { const sem = ventana(), filas = [], niveles = [], abiertas = [], negritas = [], P = L.cfg.protocolos || {};
     for (const s of sem) { const acts = filtra(s.acts); filas.push(['Semana ' + s.n, fch(s.ini) + ' al ' + fch(s.fin), '', '', '', '', '', '', acts.length, '', '', '']); niveles.push(0); abiertas.push(true); negritas.push(true);
       for (const a of acts) { const m = a._m; filas.push(['', a.sec, (a._arr ? '↳ ' : '') + (a.des || a.cod), a.cod, fch(a.ini), fch(a.fin), fch(m.iniR), fch(m.finR), a.n, m.eje, EST[m.est][0], a._ult === s ? (P[a.clave] ? P[a.clave].n : '') : '→ S' + a._ult.n]); niveles.push(1); abiertas.push(false); negritas.push(false); } }
-    const m = await import('./excel-anin.js?v=354'); let logo = null; try { const r = await fetch('img/anin-logo.png'); if (r.ok) logo = new Uint8Array(await r.arrayBuffer()); } catch (e) {}
+    const m = await import('./excel-anin.js?v=355'); let logo = null; try { const r = await fetch('img/anin-logo.png'); if (r.ok) logo = new Uint8Array(await r.arrayBuffer()); } catch (e) {}
     const sel = document.querySelector('.vtop select'), modelo = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : '', pry = document.querySelector('.vtop .pastilla');
     const bin = m.libroAnin({ titulo: 'Lookahead de ' + sem.length + ' semanas · corte ' + fch(L.corte), hoja: 'Lookahead', logo, filas, niveles, abiertas, negritas, total: null,
       columnas: [{ t: 'Semana', tipo: 's', ancho: 18 }, { t: 'Sector', tipo: 's', ancho: 22 }, { t: 'Descripción', tipo: 's', ancho: 44 }, { t: 'Referencia', tipo: 's', ancho: 16 }, { t: 'Inicio LB', tipo: 's', ancho: 12 }, { t: 'Fin LB', tipo: 's', ancho: 12 }, { t: 'Inicio real', tipo: 's', ancho: 12 }, { t: 'Fin real', tipo: 's', ancho: 12 }, { t: 'Piezas', tipo: 'i', ancho: 10 }, { t: 'Ejecutadas', tipo: 'i', ancho: 11 }, { t: 'Estado', tipo: 's', ancho: 15 }, { t: 'Protocolo', tipo: 's', ancho: 12 }],
@@ -291,18 +330,21 @@ export function monta(V) {
     const w = L.w = acopla('lookahead', 'Lookahead 4D', '<div class="tpv la"><div class="lapes" id="laPes"></div>' +
       '<div class="filab oculto" id="laBarra" style="margin:6px 0"><span class="pista">Corte</span><input type="date" id="laCorte" title="Fecha de corte del análisis"><select id="laSem" title="Semanas hacia adelante, desde la semana del corte">' + [2, 3, 4, 5, 6, 8, 10, 12].map(n => '<option value="' + n + '">' + n + ' semanas</option>').join('') + '</select><select id="laAtras" title="Semanas hacia atrás: lo ya ejecutado y lo que estaba programado antes del corte">' + [[0, 'sin semanas atrás'], [1, '+ 1 atrás'], [2, '+ 2 atrás'], [4, '+ 4 atrás'], [8, '+ 8 atrás'], [12, '+ 12 atrás'], [99, '+ desde el inicio']].map(([n, t]) => '<option value="' + n + '">' + t + '</option>').join('') + '</select><input id="laQ" placeholder="Buscar partida, actividad, sector…" style="max-width:210px;min-width:130px"><button id="laColor" title="Pinta el modelo según el estado de cada pieza a la fecha de corte">Colorear por estado</button><button id="laTodo">Ver todo el modelo</button><span style="flex:1"></span><button id="laXls" title="El lookahead en Excel, en formato institucional">Excel</button></div>' +
       '<div class="tpcuerpo" id="laCuerpo"><p class="pista">⏳ Cargando…</p></div>' +
-      '<div class="filab latiempo oculto" id="laPie"><button id="laPlay" title="Recorre las semanas de la obra">▶</button><input type="range" id="laTiempo" min="1" max="2" step="1" value="1" aria-label="Semana de corte"><span class="pista" id="laTiempoTxt"></span><span class="laley">' + Object.keys(EST).filter(k => k !== 'sinfecha').map(k => '<i style="background:' + EST[k][1] + '"></i>' + EST[k][0]).join(' ') + '</span></div></div>');
+      '<div class="latiempo oculto" id="laPie"><div class="filab"><span class="pista" id="laTiempoTxt"></span><span class="pista">· cada línea recorre las semanas con las fechas del modelo y deja a la vista solo sus piezas</span></div>' +
+      Object.keys(LIN).map((k, i) => '<div class="filab lalin" data-lin="' + k + '"><button id="laPlay' + (i ? '2' : '') + '" data-play="' + k + '" title="Reproducir «' + LIN[k].t + '»: recorre las semanas de la obra mostrando solo ' + LIN[k].est.map(e => EST[e][0].toLowerCase()).join(', ') + '">▶</button><b>' + LIN[k].t + '</b><input type="range" class="laT"' + (i ? '' : ' id="laTiempo"') + ' data-lin="' + k + '" min="1" max="2" step="1" value="1" aria-label="Semana de corte · ' + LIN[k].t + '"><span class="laley">' + LIN[k].est.map(e => '<i style="background:' + EST[e][1] + '"></i>' + EST[e][0]).join(' ') + '</span><button data-video="' + k + '" title="Genera un MP4 (4K si el navegador lo codifica) con el modelo de esta línea semana a semana y el metrado: código, descripción, cantidad y unidad de cada partida">Video MP4</button></div>').join('') +
+      '<div class="filab oculto" id="laVidEst"><span class="pista" id="laVidTxt"></span><button id="laVidNo">Cancelar</button></div></div></div>');
     if (!V.EL) { w.querySelector('#laCuerpo').innerHTML = '<p class="pista">Abre un modelo: el lookahead se calcula sobre sus parámetros.</p>'; return; }
     const cambiaCorte = (n) => { L.corte = n; colorea(); pinta(); };
     w.querySelector('#laCorte').onchange = (e) => { const n = deISO(e.target.value); if (n != null) cambiaCorte(n); };
     w.querySelector('#laSem').onchange = (e) => { L.cfg.semanas = +e.target.value || 6; pinta(); };
     w.querySelector('#laAtras').onchange = (e) => { L.cfg.atras = +e.target.value || 0; pinta(); };
     w.querySelector('#laQ').oninput = (e) => { L.q = e.target.value; pinta(); };
-    w.querySelector('#laColor').onclick = () => { L.color = !L.color; colorea(); pinta(); };
-    w.querySelector('#laTodo').onclick = () => { L.sel = ''; V.muestraSolo(null, false); V.encuadra(); pinta(); };
+    w.querySelector('#laColor').onclick = () => { L.color = !L.color; if (!L.color) L.modo = ''; colorea(); pinta(); };
+    w.querySelector('#laTodo').onclick = () => { L.sel = ''; para(); L.modo = ''; L.modoVis = false; V.muestraSolo(null, false); colorea(); V.encuadra(); pinta(); };
     w.querySelector('#laXls').onclick = async (ev) => { const b = ev.currentTarget; b.disabled = true; try { await excel(); } catch (e) { alert('No se pudo generar el Excel: ' + e.message); } b.disabled = false; };
-    w.querySelector('#laTiempo').oninput = (e) => cambiaCorte(lunes(L.obraIni) + (+e.target.value - 1) * 7 + 6);
-    w.querySelector('#laPlay').onclick = (ev) => { if (L.reloj) return para(); ev.currentTarget.textContent = '❚❚'; if (!L.color) { L.color = true; } L.reloj = setInterval(() => { if (!vivo() || L.obraFin == null) return para(); const sig = lunes(L.corte) + 13; if (lunes(sig) > lunes(L.obraFin) + 7) return para(); cambiaCorte(sig); }, 1100); };
+    w.querySelectorAll('.laT').forEach(t => { t.oninput = (e) => { L.modo = t.dataset.lin; L.color = true; cambiaCorte(lunes(L.obraIni) + (+e.target.value - 1) * 7 + 6); }; });
+    w.querySelectorAll('[data-video]').forEach(b => { b.onclick = () => video(b.dataset.video); });
+    w.querySelectorAll('[data-play]').forEach(b => { b.onclick = () => { const modo = b.dataset.play, mismo = L.reloj && L.modo === modo; para(); if (mismo || L.grabando || L.obraFin == null) return; L.modo = modo; L.color = true; if (lunes(L.corte) >= lunes(L.obraFin)) L.corte = lunes(L.obraIni) + 6; cambiaCorte(L.corte); b.textContent = '❚❚'; L.reloj = setInterval(() => { if (!vivo() || L.obraFin == null) return para(); const sig = lunes(L.corte) + 13; if (lunes(sig) > lunes(L.obraFin) + 7) return para(); cambiaCorte(sig); }, 1100); }; });
     try { if (!L.cfg) await cargaCfg(); } catch (e) { w.querySelector('#laCuerpo').innerHTML = '<p class="tpmal">' + esc(e.message) + '</p>'; return; }
     if (!vivo()) return;
     if (!listo()) { await sugiere(); if (!vivo()) return; }
@@ -315,5 +357,5 @@ export function monta(V) {
   };
   V.alCargarModelo.push(() => { L.cargado = false; L.H = []; L.A = []; para(); });
   if (V.alMostrarTodo) V.alMostrarTodo.push(() => { L.color = false; });
-  V.lookahead = { L, leeFecha, lunes, mide, ventana, agrupa, partes, series, recetas, rutaCritica };
+  V.lookahead = { L, LIN, leeFecha, lunes, mide, ventana, agrupa, partes, series, recetas, rutaCritica, colorea, partidas, datosVideo };
 }

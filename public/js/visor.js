@@ -139,6 +139,13 @@ window.addEventListener('resize', ajusta); ajusta();
 // deja de consumir el procesador cuando nadie lo mueve (en el Visor BIM Federado lo hace el propio Autodesk Viewer)
 let SUCIO = true, ULTIMO = 0;
 const dibuja = () => { SUCIO = true; };
+/** v0.35.5 · La imagen del modelo tal como está, dibujada a w × h (para el video 4D): el mismo cuadro() de siempre, a otro tamaño, y se vuelve al de pantalla. */
+async function captura(w, h) {
+  const pr = render.getPixelRatio(), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  try { render.setPixelRatio(1); render.setSize(w, h, false); if (gtao) gtao.setSize(w, h); camara.aspect = w / h; camara.updateProjectionMatrix(); cuadro(); cv.getContext('2d').drawImage(render.domElement, 0, 0, w, h); }
+  finally { render.setPixelRatio(pr); ajusta(); SUCIO = true; }
+  return cv;
+}
 control.addEventListener('change', dibuja); window.addEventListener('pointermove', () => { if (MEDIR.modo) SUCIO = true; });
 (function bucle() { requestAnimationFrame(bucle); const movio = control.update(), t = performance.now(); if (movio || SUCIO || t - ULTIMO > 250) { cuadro(); pintaEtiquetas(); ULTIMO = t; SUCIO = false; } })();
 
@@ -1099,7 +1106,7 @@ function triangulosDe(x, D) { D = D || G; const P = D.posiciones, out = new Floa
 function cieloAbierto(p, alcance) { if (!G) return null; ray.set(p, new THREE.Vector3(0, 1, 0)); ray.far = alcance || 40; const h = ray.intersectObject(G.mallaOp, false); ray.far = Infinity; return !h.length; }
 
 // ---------- lo compartido con visor-modulos.js ----------
-const V = { trozosDe,
+const V = { trozosDe, captura,
   THREE, escena, camara, control, render, MAT, PID, api, esc, num, ventana, barras, panel, abreModulo, MODULOS, DIMS, PALETA, hexLin, f3,
   get VID() { return VID; }, get G() { return G; }, get EL() { return EL; }, get VIS() { return VIS; }, get SEL() { return SEL; }, get LISTA() { return LISTA; }, get FILTROS() { return FILTROS; }, get TINTES() { return TINTES; }, set TINTES(t) { TINTES = t; },
   parseaCdeg, cajasDe, cajaDe, encuadra, dibuja, CAPA, limpiaCapa, dibujaRuta, cortaPlanta, quitaCortePlanta, vistaPlanta, triangulosDe, cieloAbierto, ROOM_RE, reconstruyeIndices,
@@ -1113,6 +1120,6 @@ V.pintaFidelidad = pintaFidelidad; V.partes = () => PARTES; window.VISOR = V; wi
 import('./visor-modulos.js?v=330').then(m => m.monta(V)).catch(e => console.error('visor-modulos', e));
 import('./visor-ambientes.js?v=330').then(m => m.monta(V)).catch(e => console.error('visor-ambientes', e));
 // v0.34.1 · Tablas de planificación también en este visor (modelos RVT, NWD o IFC subidos al CDE): el mismo módulo que en el Visor de Autodesk Forma
-import('./visor-tablas.js?v=354').then(m => { m.monta(V); return import('./visor-lookahead.js?v=354'); }).then(m => m.monta(V)).catch(e => console.error('visor-tablas / visor-lookahead', e));   // v0.35.0: Lookahead 4D se monta después de las tablas (reutiliza su acople y su selector de parámetros)
+import('./visor-tablas.js?v=355').then(m => { m.monta(V); return import('./visor-lookahead.js?v=355'); }).then(m => m.monta(V)).catch(e => console.error('visor-tablas / visor-lookahead', e));   // v0.35.0: Lookahead 4D se monta después de las tablas (reutiliza su acople y su selector de parámetros)
 
 if (!PID) $('estadoCarga').textContent = 'Falta el proyecto (?pid=).'; else cargaLista().catch(e => { $('estadoCarga').textContent = e.message; });

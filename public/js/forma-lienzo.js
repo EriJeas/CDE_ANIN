@@ -171,6 +171,20 @@
     },
     /** Un rayo hacia arriba desde un punto del CDE: true si no toca el modelo en «alcance» metros (cielo abierto); null si no se pudo lanzar. */
     cieloAbierto(p, alcance) { try { const h = visor.impl.rayIntersect(new THREE.Ray(L._aLmv(p), L._dir([0, 0, 1]).normalize()), true); return !h || h.distance * L._esc() > (alcance || 40); } catch (e) { return null; } },
+    /** v0.35.5 · La imagen del modelo tal como está (aislado, coloreado, cámara), con la proporción del lienzo y como mucho w × h. Espera a que el
+        visualizador termine de dibujar el cuadro y se la pide a él (la dibuja a ese tamaño, sin barras ni cubo de vistas). Devuelve un ImageBitmap. */
+    async captura(w, h) {
+      const AV = Autodesk.Viewing, cv = visor.canvas || visor.impl.canvas, cw0 = cv.clientWidth || cv.width, ch0 = cv.clientHeight || cv.height, k = Math.min(w / cw0, h / ch0), cw = Math.max(2, Math.round(cw0 * k)), ch = Math.max(2, Math.round(ch0 * k));
+      await new Promise((ok) => {
+        const EV = AV.FINAL_FRAME_RENDERED_CHANGED_EVENT; if (!EV) { setTimeout(ok, 1500); return; }
+        let hecho = false; const fin = () => { if (hecho) return; hecho = true; try { visor.removeEventListener(EV, oye); } catch (e) {} ok(); }, oye = (e) => { if (e && e.value && e.value.finalFrame) fin(); };
+        visor.addEventListener(EV, oye); try { visor.impl.invalidate(true, true, true); } catch (e) {} setTimeout(fin, 25000);
+      });
+      try {
+        const url = await new Promise((ok, mal) => { const r = setTimeout(() => mal(new Error('el visualizador no respondió')), 90000); visor.getScreenShot(cw, ch, (u) => { clearTimeout(r); u ? ok(u) : mal(new Error('imagen vacía')); }); });
+        const b = await (await fetch(url)).blob(); try { URL.revokeObjectURL(url); } catch (e) {} return await createImageBitmap(b);
+      } catch (e) { return await createImageBitmap(cv); }   // lo que hay en pantalla, a su tamaño
+    },
     cierra() { try { if (visor) visor.finish(); } catch (e) {} visor = null; modelo = null; it = null; }
   };
 })();
