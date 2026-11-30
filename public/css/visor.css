@@ -241,3 +241,5 @@ body.vforma .herramientas { bottom: 78px; } body.vforma.con-acople .herramientas
 .lakpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px; } .lakpis div { border: 1px solid var(--borde); border-radius: 4px; padding: 8px 10px; } .lakpis b { display: block; font-size: 20px; color: var(--er-orc); } .lakpis span { font-size: 11.5px; color: var(--er-gr); }
 .lacurva { position: relative; border: 1px solid var(--borde); border-radius: 4px; padding: 8px 10px 2px; margin-bottom: 10px; color: var(--er-gr); } .lacurva svg { width: 100%; height: 190px; display: block; } .lacurva .agr { position: absolute; right: 6px; top: 6px; padding: 0 7px; } .lacurva.grande svg { height: 460px; }
 .lacampos .tpfila { margin: 4px 0; } .la input[type=date] { font-size: 12px; padding: 2px 6px; max-width: 150px; }
+/* v0.35.1 · listas para excluir por categoría o por familia */
+.selparam .o.tpmarca { display: block; cursor: pointer; } .selparam .o.tpmarca input { vertical-align: -2px; margin: 0 4px 0 0; width: auto; }
