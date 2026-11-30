@@ -71,7 +71,7 @@
     let otg = false; try { otg = !!((modelo.isOTG && modelo.isOTG()) || (modelo.isSVF2 && modelo.isSVF2())); } catch (e) {}
     const rm = modelo.idRemap || null;
     if (!rm) {
-      if (otg) throw new Error('El visor de Autodesk no entregó la correspondencia de identificadores SVF2 → SVF (dbid.idx): sin ella las piezas caerían en elementos equivocados, así que no se arma el modelo.');
+      if (otg) throw new Error('El visor de Autodesk no entregó la correspondencia de identificadores SVF2 → SVF (dbid.idx): sin ella los objetos caerían en elementos equivocados, así que no se arma el modelo.');
       return { v1: (d) => d, v2: (d) => d, tipo: 'svf', n: 0 };
     }
     let max = 0; for (let i = 0; i < rm.length; i++) if (rm[i] > max) max = rm[i];
@@ -153,10 +153,10 @@
     // 1) censo de las piezas (sin tocar los vertices): triangulos, caja y color
     paso('mallas', 'va', '', 0); await duerme(50);
     const L = C.censa(modelo, { visor, Matriz: THREE.Matrix4, Caja: THREE.Box3 }), TRAMO = 4000;
-    for (let i = 0; i < L.n; i += TRAMO) { corta(); C.censaTramo(L, i, i + TRAMO); paso('mallas', 'va', num(L.nMalla) + ' piezas', Math.min(1, (i + TRAMO) / L.n)); await duerme(0); }
+    for (let i = 0; i < L.n; i += TRAMO) { corta(); C.censaTramo(L, i, i + TRAMO); paso('mallas', 'va', num(L.nMalla) + ' elementos', Math.min(1, (i + TRAMO) / L.n)); await duerme(0); }
     if (!L.nMalla) throw new Error('El visor de Autodesk no entregó mallas de este modelo.');
     nota('censo', { fragmentos: L.n, piezas: L.nMalla, triangulos: L.triEntrada, lineas: L.lineas, sinMalla: L.sinMalla });
-    paso('mallas', 'ok', num(L.nMalla) + ' piezas · ' + num(L.triEntrada) + ' triángulos');
+    paso('mallas', 'ok', num(L.nMalla) + ' elementos · ' + num(L.triEntrada) + ' triángulos');
     // 2) el indice lo arma el servidor: dice cuales nodos son elementos (y cuales son acero de refuerzo)
     for (;;) {
       const st = await api(F + '/modelos/' + encodeURIComponent(VID) + '/estado'), t = st.trabajo;
@@ -217,7 +217,7 @@
       }
       const pedir = [...new Set(filas.flatMap((x) => x.cad.map((c) => c[1])).filter((x) => x > 0))];
       const R = await api(F + '/modelos/' + encodeURIComponent(VID) + '/diagnostico-ids', { json: { ids: pedir } }), de = new Map((R.filas || []).map((x) => [x.e, x]));
-      DIAG = ['Correspondencia de ids: ' + I.tipo + ' (' + (I.n || 0) + ') · piezas ' + L.n + ' · sin correspondencia ' + sinMapa + ' · sólidos sin elemento ' + (G.sinElemento || 0) + ' · líneas sin elemento ' + (G.lineasSinElemento || 0),
+      DIAG = ['Correspondencia de ids: ' + I.tipo + ' (' + (I.n || 0) + ') · elementos ' + L.n + ' · sin correspondencia ' + sinMapa + ' · sólidos sin elemento ' + (G.sinElemento || 0) + ' · líneas sin elemento ' + (G.lineasSinElemento || 0),
         'Índice: ' + JSON.stringify(R.clases || {}) + ' · elementos (clase 1) recibidos: ' + ids.size + ' · mayor id del índice: ' + (R.maxE || 0) + ' · comprobación de nombres: ' + VI.coinciden + ' de ' + VI.total + (VI.sinFicha ? ' (' + VI.sinFicha + ' sin ficha)' : ''),
         ...filas.map((x, i) => (i + 1) + ') ' + x.tipo + ': ' + x.cad.map((c) => { const r = de.get(c[1]); return '[visor ' + c[0] + ' → índice ' + c[1] + ' «' + c[2] + '» = ' + (c[1] <= 0 ? 'SIN CORRESPONDENCIA' : !r || r.falta ? 'NO ESTÁ' : 'clase ' + r.clase + ' «' + String(r.nombre || '').slice(0, 30) + '» cat «' + (r.cat || '') + '»' + (r.anc ? ' anc ' + r.anc : '')) + ']'; }).join(' ← '))].join('\n').slice(0, 6000);
       nota('diagnostico', { texto: DIAG.slice(0, 3000) });
@@ -236,7 +236,7 @@
     const dec = C.elige(plan, lista, W); let nCompl = 0, nCaja = 0, triMed = 0; for (let k = 0; k < dec.length; k++) { if (dec[k] === 1) { nCompl++; triMed += W.costo[k]; } else if (dec[k] === 2) nCaja++; }
     nota('eleccion', { completos: nCompl, enCaja: nCaja, triangulosCompletos: triMed, topeSeguro: K.topeSeguro });
     hechos = 0;
-    while (hechos < lista.length) { corta(); const t0 = Date.now(); while (hechos < lista.length && Date.now() - t0 < 150) { C.arma(L, plan, lista, W, hechos, hechos + 20); hechos = Math.min(lista.length, hechos + 20); } paso('armar', 'va', num(W.nI / 3) + ' triángulos' + (W.aligeradas ? ' · ' + num(W.aligeradas) + ' piezas aligeradas' : ''), 0.5 + 0.5 * hechos / lista.length); await duerme(0); }
+    while (hechos < lista.length) { corta(); const t0 = Date.now(); while (hechos < lista.length && Date.now() - t0 < 150) { C.arma(L, plan, lista, W, hechos, hechos + 20); hechos = Math.min(lista.length, hechos + 20); } paso('armar', 'va', num(W.nI / 3) + ' triángulos' + (W.aligeradas ? ' · ' + num(W.aligeradas) + ' elementos aligerados' : ''), 0.5 + 0.5 * hechos / lista.length); await duerme(0); }
     // los dibujos en lineas (arboles CAD 3D, escudos), con su color; no las auxiliares (ejes, lineas de centro)
     paso('armar', 'va', 'Dibujos en líneas…', 1); await duerme(0);
     const LN = C.armaLineas(L, G.lineas || [], W, DETALLE === 'normal' ? aux : new Set(), DETALLE === 'normal' ? 3000000 : 12000000);
@@ -244,13 +244,13 @@
     const aligerado = K.pasaDelTope || K.nAcero > 0 || W.aligeradas > 0 || W.enCaja > 0;
     const cm = (x) => (x * 100).toLocaleString('es-PE', { maximumFractionDigits: 1 }) + ' cm';
     const avisos = [];
-    if (W.aligeradas) avisos.push('Geometría aligerada como en el complemento de Navisworks: ' + num(W.aligeradas) + ' pieza(s) pesadas simplificadas sin mover su superficie más de ' + cm(K.tolerancia) + ' (' + num(W.triAntes) + ' → ' + num(W.triDespues) + ' triángulos).');
-    if (K.nAcero) avisos.push(num(K.nAcero) + ' pieza(s) de acero de refuerzo van solo con propiedades.');
+    if (W.aligeradas) avisos.push('Geometría aligerada como en el complemento de Navisworks: ' + num(W.aligeradas) + ' elemento(s) pesados simplificados sin mover su superficie más de ' + cm(K.tolerancia) + ' (' + num(W.triAntes) + ' → ' + num(W.triDespues) + ' triángulos).');
+    if (K.nAcero) avisos.push(num(K.nAcero) + ' elemento(s) de acero de refuerzo van solo con propiedades.');
     if (W.enCaja) avisos.push(num(W.enCaja) + ' elemento(s) van como su caja (orientada) para no pasar de ' + num(K.topeSeguro) + ' triángulos en el navegador: primero va completo lo que más se ve. Se ven, se seleccionan y se filtran; sus propiedades están completas.');
     if (LN.nS) avisos.push(num(LN.filas.length / 4) + ' elemento(s) dibujados con líneas (vegetación, escudos…): ' + num(LN.nS) + ' segmentos con su color.');
-    if (LN.aux + (G.lineasSinElemento || 0)) avisos.push(num(LN.aux + (G.lineasSinElemento || 0)) + ' pieza(s) de líneas auxiliares (ejes, líneas de centro) no se dibujan, como en el complemento de Navisworks.');
-    if (LN.omitidas) avisos.push(num(LN.omitidas) + ' pieza(s) de líneas no se dibujan para no pasar de 3.000.000 de segmentos.');
-    if (G.sinElemento) avisos.push(num(G.sinElemento) + ' pieza(s) sin elemento en el índice.');
+    if (LN.aux + (G.lineasSinElemento || 0)) avisos.push(num(LN.aux + (G.lineasSinElemento || 0)) + ' elemento(s) de líneas auxiliares (ejes, líneas de centro) no se dibujan, como en el complemento de Navisworks.');
+    if (LN.omitidas) avisos.push(num(LN.omitidas) + ' elemento(s) de líneas no se dibujan para no pasar de 3.000.000 de segmentos.');
+    if (G.sinElemento) avisos.push(num(G.sinElemento) + ' objeto(s) sin elemento en el índice.');
     const out = C.cierraEscritor(W, L.origen, { modelo: pr.archivo, herramienta: 'Traducción de Autodesk Forma (visor de Autodesk) → CDE', forma: { version: pr.version },
       // v0.26.0: qué tan fiel es esta geometría a la de Autodesk; el visor lo muestra siempre (nada se quita en silencio)
       fidelidad: { detalle: DETALLE, triangulosEntrada: K.triEntrada, triangulos: Math.round(W.nI / 3), piezas: K.piezas, piezasAligeradas: W.aligeradas, triAntes: W.triAntes, triDespues: W.triDespues, tolerancia: K.tolerancia, enCaja: W.enCaja, topeSeguro: K.topeSeguro, acero: K.nAcero, triAcero: K.triAcero, lineasDibujadas: LN.filas.length / 4, lineasAuxiliares: LN.aux, lineasOmitidas: LN.omitidas, lineasSinElemento: DETALLE === 'normal' ? (G.lineasSinElemento || 0) : 0, lineasSueltas: DETALLE === 'normal' ? 0 : (G.lineasSinElemento || 0), piezasSinElemento: G.sinElemento || 0, diagnostico: DIAG },

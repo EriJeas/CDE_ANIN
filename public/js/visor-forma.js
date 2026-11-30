@@ -69,7 +69,7 @@
   }
 
   // ---------- el índice, si el CDE aún no lo tiene: forma-paso.html?solo=indice (el mismo paso de siempre, sin armar geometría) ----------
-  const PASOS = [['prep', 'Preparar'], ['abrir', 'Abrir la traducción de Autodesk'], ['geo', 'Traer la geometría'], ['mallas', 'Revisar las piezas'], ['indice', 'Índice de parámetros (en el servidor)']];
+  const PASOS = [['prep', 'Preparar'], ['abrir', 'Abrir la traducción de Autodesk'], ['geo', 'Traer la geometría'], ['mallas', 'Revisar los elementos'], ['indice', 'Índice de parámetros (en el servidor)']];
   /* v0.35.4 · volver a leer el índice de un modelo que ya lo tiene (sin suprimir ni volver a traer el documento): el mismo paso de siempre, con «rehacer» */
   let REHACER = false;
   async function rehaceIndice() { if (REHACER) return; REHACER = true; try { await preparaIndice(); } finally { REHACER = false; } location.reload(); }
@@ -102,7 +102,7 @@
     if (!INFO.indice) { await preparaIndice(); INFO = await api(F + '/modelos/' + encodeURIComponent(VID) + '/visor-forma'); }
     caja.classList.remove('lado'); caja.textContent = 'Abriendo el visualizador de Autodesk…';
     const ifr = document.createElement('iframe'); ifr.id = 'lienzoForma'; ifr.title = 'Visualizador de Autodesk';
-    await new Promise((ok, mal) => { ifr.onload = ok; ifr.onerror = () => mal(new Error('No se pudo abrir el lienzo.')); ifr.src = 'forma-lienzo.html?v=356'; document.body.appendChild(ifr); });
+    await new Promise((ok, mal) => { ifr.onload = ok; ifr.onerror = () => mal(new Error('No se pudo abrir el lienzo.')); ifr.src = 'forma-lienzo.html?v=357'; document.body.appendChild(ifr); });
     LZ = ifr.contentWindow.LIENZO; if (!LZ) throw new Error('El lienzo no se inició.');
     LZ.alGeometria = () => { GEO = 1; pintaCifras(); };
     LZ.alAvance = (p) => { if (GEO < 1) { GEO = Math.min(0.99, p); pintaCifras(); } if (!caja.classList.contains('oculto') && caja.dataset.fase === 'geo') caja.textContent = 'Autodesk entrega la geometría… ' + Math.round(p * 100) + ' %'; };
@@ -141,7 +141,7 @@
         VINC.sin = queda; VINC.sinIds = quedaIds; VINC.cats = [...cats];
       } catch (e) { console.warn('diagnóstico del vínculo', e); }
     } else { G = null; VINC = null; }
-    CIFRAS = (EL ? num(EL.columnas.e.length) + ' elementos en el índice · ' : '') + num(P.total) + ' piezas con geometría · ' + (INFO.archivo || '') + ' · v' + (INFO.version || '?') + ' de Forma'; pintaCifras();
+    CIFRAS = (EL ? num(EL.columnas.e.length) + ' elementos en el índice · ' : '') + num(P.total) + ' elementos con geometría · ' + (INFO.archivo || '') + ' · v' + (INFO.version || '?') + ' de Forma'; pintaCifras();
     pintaVinculo(aviso);
     if (aviso) { caja.classList.add('lado'); caja.innerHTML = esc(aviso) + '<br><button id="vfCierra" class="mini" style="margin-top:8px">Entendido</button>'; $('vfCierra').onclick = () => caja.classList.add('oculto'); } else caja.classList.add('oculto');
     LZ.alSeleccionar = alSeleccionarEnVisor;
@@ -159,7 +159,7 @@
     const pedir = [...new Set(cad.flatMap(c => c.map(x => x[1])).filter(x => x > 0))];
     const R = await api(F + '/modelos/' + encodeURIComponent(VID) + '/visor-diagnostico', { json: { ids: pedir } }), de = new Map((R.filas || []).map(x => [x.e, x]));
     return ['Visor de Autodesk Forma · ' + (INFO.archivo || '') + ' · v' + INFO.version + ' de Forma · ids ' + I.tipo + ' · árbol ' + (R.arbol || '-') + ' · regla ' + (R.reglaElem || '-') + (R.soloIndice ? ' · solo índice' : ''),
-      'Índice: ' + JSON.stringify(R.clases || {}) + ' · elementos ' + EL.columnas.e.length + ' · piezas ' + VINC.piezas + ' · muestra ' + VINC.con + ' de ' + VINC.muestra + ' vinculadas',
+      'Índice: ' + JSON.stringify(R.clases || {}) + ' · elementos ' + EL.columnas.e.length + ' · objetos del visualizador ' + VINC.piezas + ' · muestra ' + VINC.con + ' de ' + VINC.muestra + ' vinculados',
       ...cad.map((c, i) => (i + 1) + ') ' + c.map(x => { const r = de.get(x[1]); return '[' + x[0] + '→' + x[1] + ' «' + x[2] + '» ' + (x[1] <= 0 ? 'SIN CORRESPONDENCIA' : !r || r.falta ? 'NO ESTÁ' : 'clase ' + r.clase + (r.icono ? ' icono «' + r.icono + '»' : '') + ' cat «' + r.cat + '»' + (r.anc ? ' anc ' + r.anc : '')) + ']'; }).join(' ← '))].join('\n');
   }
   /** De una pieza del visualizador (id SVF2) a su elemento del índice: ella misma o su primer antecesor que lo sea. null si ninguno. */
@@ -177,9 +177,9 @@
     b.onclick = () => {
       const fila = (a, t) => '<tr><td style="text-align:right;padding-right:8px;white-space:nowrap"><b>' + a + '</b></td><td>' + t + '</td></tr>';
       ventana('Geometría y datos de este modelo', '<div class="tfid"><p><b>Geometría:</b> la dibuja el visualizador de Autodesk con la traducción de Forma (versión ' + esc(String((INFO || {}).version || '?')) + '). El CDE no arma, simplifica ni omite nada.</p><p><b>Datos:</b> el índice de parámetros del CDE.</p>' +
-        (aviso ? '<div class="aviso ambar">' + esc(aviso) + '</div>' : '<table>' + fila(num(EL.columnas.e.length), 'elementos en el índice del CDE') + fila(num(VINC.piezas), 'piezas con geometría en el modelo de Autodesk') + fila(num(VINC.con) + ' de ' + num(base), 'piezas de la muestra que llegan a un elemento del índice (<b>' + pct + ' %</b>)') + (VINC.aux ? fila(num(VINC.aux) + ' de ' + num(VINC.muestra), 'piezas de la muestra que son <b>líneas auxiliares</b> (' + VINC.cats.map(c => esc(c[0]) + ': ' + c[1]).join(', ') + '). Por regla del índice no son elementos, igual que en el complemento de Navisworks: se dibujan, pero no entran en filtros ni conteos') : '') +
+        (aviso ? '<div class="aviso ambar">' + esc(aviso) + '</div>' : '<table>' + fila(num(EL.columnas.e.length), 'elementos en el índice del CDE') + fila(num(VINC.piezas), 'elementos con geometría en el modelo de Autodesk') + fila(num(VINC.con) + ' de ' + num(base), 'objetos de la muestra que llegan a un elemento del índice (<b>' + pct + ' %</b>)') + (VINC.aux ? fila(num(VINC.aux) + ' de ' + num(VINC.muestra), 'objetos de la muestra que son <b>líneas auxiliares</b> (' + VINC.cats.map(c => esc(c[0]) + ': ' + c[1]).join(', ') + '). Por regla del índice no son elementos, igual que en el complemento de Navisworks: se dibujan, pero no entran en filtros ni conteos') : '') +
           (INFO.ids ? fila(INFO.ids.coinciden + ' de ' + INFO.ids.total, 'nombres que coinciden entre el visualizador y el índice (comprobación de identificadores, ' + esc(I.tipo) + ')') : '') + '</table>' +
-          (VINC.sin.length ? '<p class="pista" style="margin-top:8px">Piezas de la muestra sin elemento en el índice (se ven, pero no responden a los filtros; al pulsarlas se muestran las propiedades de Autodesk): ' + VINC.sin.map(esc).join(' · ') + '</p>' : '<p class="pista" style="margin-top:8px">Todas las piezas de la muestra están vinculadas a su elemento.</p>') + (VINC.sinIds.length ? '<p style="margin-top:8px"><button class="mini" id="vdHaz">Diagnóstico de las piezas sin vincular</button> <button class="mini oculto" id="vdCopia">Copiar</button></p><textarea id="vdTxt" class="oculto" readonly style="width:100%;height:150px;font:11px monospace"></textarea>' : '')) + '</div>', { ancho: 620, alto: 460 });
+          (VINC.sin.length ? '<p class="pista" style="margin-top:8px">Objetos de la muestra sin elemento en el índice (se ven, pero no responden a los filtros; al pulsarlos se muestran las propiedades de Autodesk): ' + VINC.sin.map(esc).join(' · ') + '</p>' : '<p class="pista" style="margin-top:8px">Todos los objetos de la muestra están vinculados a su elemento.</p>') + (VINC.sinIds.length ? '<p style="margin-top:8px"><button class="mini" id="vdHaz">Diagnóstico de los objetos sin vincular</button> <button class="mini oculto" id="vdCopia">Copiar</button></p><textarea id="vdTxt" class="oculto" readonly style="width:100%;height:150px;font:11px monospace"></textarea>' : '')) + '</div>', { ancho: 620, alto: 460 });
       const bh = document.getElementById('vdHaz'); if (bh) bh.onclick = async () => { const t = document.getElementById('vdTxt'), bc = document.getElementById('vdCopia'); bh.disabled = true; t.classList.remove('oculto'); t.value = 'Consultando…'; try { t.value = await diagnosticoVinculo(); bc.classList.remove('oculto'); bc.onclick = () => { t.select(); try { navigator.clipboard.writeText(t.value); } catch (e) { document.execCommand('copy'); } bc.textContent = 'Copiado'; }; } catch (e) { t.value = 'No se pudo armar: ' + e.message; } bh.disabled = false; };
     };
   }
@@ -355,7 +355,7 @@
   MODULOS.ayuda = () => panel('Ayuda', '<div class="grupo"><h4>Qué es este visor</h4><p>El modelo lo dibuja el <b>visualizador de Autodesk</b> con la traducción que Forma ya tiene del archivo: la geometría es la de Forma, completa. Las funciones de la izquierda son las del visor del CDE y trabajan con el índice de parámetros del CDE.</p></div>' +
     '<div class="grupo"><h4>Dónde está cada cosa</h4><p><b>Izquierda:</b> módulos del CDE (filtros, sectores, inventario, planos, tableros, elemento). <b>Abajo a la izquierda:</b> Encuadrar, Aislar, Ocultar, Mostrar todo y Silueta. <b>Abajo al centro</b> (barra de Autodesk): órbita, encuadre, medir, sección, explosión, navegador del modelo, propiedades de Autodesk y ajustes. <b>Arriba a la derecha:</b> el cubo de vistas.</p></div>' +
     '<div class="grupo"><h4>Ratón</h4><p>Arrastrar: girar · Rueda: acercar · Botón central o derecho: desplazar · Clic: seleccionar (abre «Elemento») · Doble clic: acercar al elemento.</p></div>' +
-    '<div class="grupo"><h4>Módulos con geometría</h4><p>Conjuntos e interferencias, Niveles / Ambientes, Flujos hospitalarios, Comparar versiones e Incidencias leen las cajas, los triángulos y la cámara del visualizador de Autodesk. La primera vez que se abre uno en un modelo se miden sus piezas (unos segundos). En Comparar versiones se comparan los parámetros y se pintan los elementos nuevos y modificados; el desplazamiento geométrico y los eliminados en rojo se ven en el Visor GIS/BIM.</p></div>');
+    '<div class="grupo"><h4>Módulos con geometría</h4><p>Conjuntos e interferencias, Niveles / Ambientes, Flujos hospitalarios, Comparar versiones e Incidencias leen las cajas, los triángulos y la cámara del visualizador de Autodesk. La primera vez que se abre uno en un modelo se miden sus objetos (unos segundos). En Comparar versiones se comparan los parámetros y se pintan los elementos nuevos y modificados; el desplazamiento geométrico y los eliminados en rojo se ven en el Visor GIS/BIM.</p></div>');
   for (const [k, t] of [])
     MODULOS[k] = () => { const c = panel(t, '<p class="pista">Este módulo trabaja con la geometría propia del CDE y por ahora solo está en el <b>Visor GIS/BIM</b>. Se irá incorporando aquí.</p><div class="filab"><button id="vfPropio">Abrir este modelo en el Visor GIS/BIM</button></div>'); c.querySelector('#vfPropio').onclick = () => $('btnPropio').click(); };
 
@@ -406,7 +406,7 @@
   /** Asegura el censo antes de abrir un módulo que calcula con geometría, avisando mientras tanto. */
   async function conGeometria(titulo, abre) {
     if (!G) { panel(titulo, sinDatos()); return; }
-    if (!CENSO) { const c = panel(titulo, '<p class="pista" id="vfCenso">⏳ Midiendo las piezas del modelo… Solo la primera vez que se usa en este modelo.</p>'); try { await censo((p) => { const el = c.querySelector('#vfCenso'); if (el) el.textContent = '⏳ Midiendo las piezas del modelo… ' + Math.round(p * 100) + ' %'; }); } catch (e) { const el = c.querySelector('#vfCenso'); if (el) el.textContent = 'No se pudo medir el modelo: ' + e.message; return; } }
+    if (!CENSO) { const c = panel(titulo, '<p class="pista" id="vfCenso">⏳ Midiendo los elementos del modelo… Solo la primera vez que se usa en este modelo.</p>'); try { await censo((p) => { const el = c.querySelector('#vfCenso'); if (el) el.textContent = '⏳ Midiendo los elementos del modelo… ' + Math.round(p * 100) + ' %'; }); } catch (e) { const el = c.querySelector('#vfCenso'); if (el) el.textContent = 'No se pudo medir el modelo: ' + e.message; return; } }
     abre();
   }
 
@@ -496,7 +496,7 @@
     const tabla = (ps, q) => { q = (q || '').toLowerCase(); const fs = ps.filter(p => !q || (p[0] + ' ' + p[1]).toLowerCase().includes(q)); return '<table>' + fs.map(p => '<tr><td class="pista" style="max-width:150px;word-break:break-word">' + esc(p[0]) + '</td><td style="word-break:break-word">' + esc(p[1]) + '</td></tr>').join('') + '</table>' + (fs.length ? '' : '<div class="pista">Nada coincide.</div>'); };
     if (!SEL && SUELTO) {   // una pieza que no llega a ningún elemento del índice: se dice, y se muestran las propiedades que da Autodesk
       const s = SUELTO;
-      d.innerHTML = '<b>' + esc(s.nombre || ('id ' + s.d)) + '</b><div class="aviso ambar" style="margin:6px 0">' + (EL ? 'Esta pieza no está vinculada a un elemento del índice del CDE: no responde a los filtros.' : 'Sin índice del CDE para este modelo.') + ' Estas son las propiedades que entrega Autodesk.</div><input id="elQ" placeholder="Buscar propiedad…" style="margin:8px 0 4px"><div id="elProps" class="pista">Cargando propiedades…</div>';
+      d.innerHTML = '<b>' + esc(s.nombre || ('id ' + s.d)) + '</b><div class="aviso ambar" style="margin:6px 0">' + (EL ? 'Este objeto no está vinculado a un elemento del índice del CDE: no responde a los filtros.' : 'Sin índice del CDE para este modelo.') + ' Estas son las propiedades que entrega Autodesk.</div><input id="elQ" placeholder="Buscar propiedad…" style="margin:8px 0 4px"><div id="elProps" class="pista">Cargando propiedades…</div>';
       LZ.propiedades(s.d).then(r => { if (SUELTO !== s) return; const ps = ((r && r.properties) || []).filter(p => !p.hidden).map(p => [(p.displayCategory ? p.displayCategory + ' / ' : '') + p.displayName, String(p.displayValue == null ? '' : p.displayValue) + (p.units ? ' ' + p.units : '')]); const el = d.querySelector('#elProps'); if (el) el.innerHTML = tabla(ps, ''); const q = d.querySelector('#elQ'); if (q) q.oninput = () => { const e2 = d.querySelector('#elProps'); if (e2) e2.innerHTML = tabla(ps, q.value); }; });
       return;
     }
@@ -535,7 +535,7 @@
   import('./visor-ambientes.js?v=330').then(m => { m.monta(V); const am = MODULOS.ambientes, fl = MODULOS.flujos; MODULOS.ambientes = () => conGeometria('Niveles / Ambientes', am); MODULOS.flujos = () => conGeometria('Flujos hospitalarios', fl); }).catch(e => console.error('visor-ambientes', e));
 
   // v0.32.0 · Tablas de planificación (metrados por agrupación de parámetros, guardadas en el proyecto)
-  import('./visor-tablas.js?v=356').then(m => { m.monta(V); return import('./visor-lookahead.js?v=356'); }).then(m => m.monta(V)).catch(e => console.error('visor-tablas / visor-lookahead', e));   // v0.35.0: Lookahead 4D se monta después de las tablas (reutiliza su acople y su selector de parámetros)
+  import('./visor-tablas.js?v=357').then(m => { m.monta(V); return import('./visor-lookahead.js?v=357'); }).then(m => m.monta(V)).catch(e => console.error('visor-tablas / visor-lookahead', e));   // v0.35.0: Lookahead 4D se monta después de las tablas (reutiliza su acople y su selector de parámetros)
 
   cargaLista().catch(e => { $('estadoCarga').textContent = 'No se pudo cargar: ' + e.message; });
 })();
