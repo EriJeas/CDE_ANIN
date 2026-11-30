@@ -530,7 +530,7 @@
   import('./visor-ambientes.js?v=330').then(m => { m.monta(V); const am = MODULOS.ambientes, fl = MODULOS.flujos; MODULOS.ambientes = () => conGeometria('Niveles / Ambientes', am); MODULOS.flujos = () => conGeometria('Flujos hospitalarios', fl); }).catch(e => console.error('visor-ambientes', e));
 
   // v0.32.0 · Tablas de planificación (metrados por agrupación de parámetros, guardadas en el proyecto)
-  import('./visor-tablas.js?v=342').then(m => m.monta(V)).catch(e => console.error('visor-tablas', e));
+  import('./visor-tablas.js?v=343').then(m => m.monta(V)).catch(e => console.error('visor-tablas', e));
 
   cargaLista().catch(e => { $('estadoCarga').textContent = 'No se pudo cargar: ' + e.message; });
 })();

@@ -218,10 +218,13 @@ body.visor ::-webkit-scrollbar-thumb { background: var(--borde); }
 .tpasa { display: none; position: absolute; right: 0; top: 0; bottom: 0; width: 6px; cursor: ew-resize; z-index: 3; } .panelmod.acoplado .tpasa { display: block; } .tpasa:hover, body.arrastrando .tpasa { background: color-mix(in srgb, var(--er-or) 45%, transparent); }
 body.con-acople #lienzoForma { left: calc(var(--tp-izq, 196px) + var(--tp-ancho, 350px)); width: calc(100% - var(--tp-izq, 196px) - var(--tp-ancho, 350px)); }
 body.con-acople .herramientas { left: calc(var(--tp-izq, 196px) + var(--tp-ancho, 350px) + (100% - var(--tp-izq, 196px) - var(--tp-ancho, 350px)) / 2); }
-.tptabla tr.n0 td:first-child { font-weight: 400; } .tptabla tr.n0 td:nth-child(2) { font-weight: 600; } .tptabla th { white-space: nowrap; } .tptabla td.tpid { white-space: nowrap; font-size: 11px; }
+.tptabla tr.n0 td:first-child { font-weight: 400; } .tptabla tr.n0 td:nth-child(3) { font-weight: 600; } .tptabla th { white-space: nowrap; } .tptabla td.tpid { white-space: nowrap; font-size: 11px; }
 /* v0.34.1 · botón «Sector/zona/bloque/ambiente» junto al título de la tabla, filas de elemento y su lista */
 #tpCab { margin-left: 12px; } #tpCab button { font-size: 12px; padding: 2px 10px; font-weight: 400; } .selparam .o.tpsec { white-space: normal; padding: 6px 14px; border-bottom: 1px solid var(--v-linea2); }
-.tptabla tr.tpel td { font-size: 11.5px; } .tptabla tr.tpel td:nth-child(2) { color: var(--er-gr); }
+.tptabla tr.tpel td { font-size: 11.5px; } .tptabla tr.tpel td:nth-child(3) { color: var(--er-gr); } .tptabla td:nth-child(2) { font-size: 11.5px; color: var(--er-gr); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* v0.34.2 · con una tabla abierta el menú de la izquierda se oculta (botón «☰ Menú» junto al título); la ficha del elemento va en su propio panel, a la derecha */
 body.tp-sin-menu .carril { display: none; } #tpCab button + button { margin-left: 6px; }
 .panelmod.panelder { left: auto; right: 12px; top: 58px; width: 350px; z-index: 27; resize: both; overflow: hidden; min-width: 260px; min-height: 160px; height: min(70vh, 640px); max-height: none; } .panelmod.panelder[data-puesto] { right: auto; }
+/* v0.34.3 · filtros por categoría y familia, «+ Columna o nivel» y quitar una columna añadida */
+.tpfil { align-items: center; } .tpfil select { max-width: 230px; min-width: 120px; font-size: 12px; padding: 4px 8px; } .tpfil .pista { white-space: nowrap; }
+.tpquita { cursor: pointer; opacity: .55; margin-left: 2px; } .tpquita:hover { opacity: 1; color: var(--rojo); }
