@@ -70,10 +70,13 @@
 
   // ---------- el índice, si el CDE aún no lo tiene: forma-paso.html?solo=indice (el mismo paso de siempre, sin armar geometría) ----------
   const PASOS = [['prep', 'Preparar'], ['abrir', 'Abrir la traducción de Autodesk'], ['geo', 'Traer la geometría'], ['mallas', 'Revisar las piezas'], ['indice', 'Índice de parámetros (en el servidor)']];
+  /* v0.35.4 · volver a leer el índice de un modelo que ya lo tiene (sin suprimir ni volver a traer el documento): el mismo paso de siempre, con «rehacer» */
+  let REHACER = false;
+  async function rehaceIndice() { if (REHACER) return; REHACER = true; try { await preparaIndice(); } finally { REHACER = false; } location.reload(); }
   function preparaIndice() {
     return new Promise((ok, mal) => {
       const caja = $('estadoCarga'), pasos = {}, x = LISTA.find(l => l.vid === VID) || {};
-      const pinta = (extra) => { caja.classList.remove('oculto'); caja.classList.add('lado'); caja.innerHTML = '<b>' + esc(x.contenedor || x.archivo || 'Modelo') + '</b><br><small>' + (INFO && INFO.reordenar ? 'El índice de este modelo se ordenó con una regla anterior: el CDE lo vuelve a ordenar (las líneas de centro pasan a ser elementos, como en Forma). No se arma geometría. Tarda unos minutos, una sola vez.' : 'Primera vez que se abre: el CDE arma su índice de parámetros con la base de propiedades de Autodesk (no se arma geometría). Tarda unos minutos; después abre directo.') + '</small><div class="fpasos">' + PASOS.map(([k, t]) => { const s = pasos[k] || {}; return '<div class="fpaso ' + (s.e || '') + '"><i>' + (s.e === 'ok' ? '✓' : s.e === 'mal' ? '✗' : s.e === 'va' ? '…' : '·') + '</i> ' + t + (s.t ? ' <small>' + esc(s.t) + '</small>' : '') + (s.e === 'va' && typeof s.p === 'number' ? ' <small>' + Math.round(s.p * 100) + ' %</small>' : '') + '</div>'; }).join('') + '</div>' + (extra || ''); };
+      const pinta = (extra) => { caja.classList.remove('oculto'); caja.classList.add('lado'); caja.innerHTML = '<b>' + esc(x.contenedor || x.archivo || 'Modelo') + '</b><br><small>' + (REHACER ? 'El CDE vuelve a leer el índice de parámetros de este modelo con la base de propiedades de Autodesk. No se arma geometría ni se pide una traducción nueva. Tarda unos minutos; al terminar, el visor se recarga.' : INFO && INFO.reordenar ? 'El índice de este modelo se ordenó con una regla anterior: el CDE lo vuelve a ordenar (las líneas de centro pasan a ser elementos, como en Forma). No se arma geometría. Tarda unos minutos, una sola vez.' : 'Primera vez que se abre: el CDE arma su índice de parámetros con la base de propiedades de Autodesk (no se arma geometría). Tarda unos minutos; después abre directo.') + '</small><div class="fpasos">' + PASOS.map(([k, t]) => { const s = pasos[k] || {}; return '<div class="fpaso ' + (s.e || '') + '"><i>' + (s.e === 'ok' ? '✓' : s.e === 'mal' ? '✗' : s.e === 'va' ? '…' : '·') + '</i> ' + t + (s.t ? ' <small>' + esc(s.t) + '</small>' : '') + (s.e === 'va' && typeof s.p === 'number' ? ' <small>' + Math.round(s.p * 100) + ' %</small>' : '') + '</div>'; }).join('') + '</div>' + (extra || ''); };
       const ifr = document.createElement('iframe'); ifr.id = 'fpaso'; ifr.title = 'Preparando el índice del modelo';
       const oye = (ev) => {
         const m = ev.data; if (ev.origin !== location.origin || !m || !m.cdePaso || m.vid !== VID) return;
@@ -87,7 +90,7 @@
         }
       };
       window.addEventListener('message', oye);
-      ifr.src = 'forma-paso.html?pid=' + encodeURIComponent(PID) + '&vid=' + encodeURIComponent(VID) + '&solo=indice';
+      ifr.src = 'forma-paso.html?pid=' + encodeURIComponent(PID) + '&vid=' + encodeURIComponent(VID) + '&solo=indice' + (REHACER ? '&rehacer=1' : '');
       document.body.appendChild(ifr); pinta();
     });
   }
@@ -513,7 +516,7 @@
   // ---------- V: lo que esperan visor-modulos.js y visor-puente.js del visor (misma forma que en visor.js) ----------
   class Vector4 { constructor(x, y, z, w) { this.x = x || 0; this.y = y || 0; this.z = z || 0; this.w = w == null ? 1 : w; } }
   const V = {
-    THREE: { Vector4, Vector3, Box3 }, PID, api, esc, num, ventana, barras, panel, abreModulo, MODULOS, DIMS, PALETA, hexLin, f3, FORMA: true,
+    THREE: { Vector4, Vector3, Box3 }, PID, api, esc, num, ventana, barras, panel, abreModulo, MODULOS, DIMS, PALETA, hexLin, f3, FORMA: true, rehaceIndice,
     get VID() { return VID; }, get G() { return G; }, get EL() { return EL; }, get VIS() { return VIS; }, get SEL() { return SEL; }, get LISTA() { return LISTA; }, get FILTROS() { return FILTROS; }, get TINTES() { return TINTES; }, set TINTES(t) { TINTES = t; },
     get QUIEN() { return QUIEN; }, get PROY() { return PROY; }, get MODULO() { return MODULO; }, get OCULTOS() { return OCULTOS; }, get LIENZO() { return LZ; }, get INFO() { return INFO; }, get VINCULO() { return VINC; },
     cajaDe, encuadra, dibuja: () => {}, muestraSolo, recalcula, selecciona, aplicaTintes, pasanTodos, cuentaDim, anadeFiltro, quitaFiltro, pintaFiltros, pintaEstadoFiltros, elementoDePieza, idsV,
@@ -530,7 +533,7 @@
   import('./visor-ambientes.js?v=330').then(m => { m.monta(V); const am = MODULOS.ambientes, fl = MODULOS.flujos; MODULOS.ambientes = () => conGeometria('Niveles / Ambientes', am); MODULOS.flujos = () => conGeometria('Flujos hospitalarios', fl); }).catch(e => console.error('visor-ambientes', e));
 
   // v0.32.0 · Tablas de planificación (metrados por agrupación de parámetros, guardadas en el proyecto)
-  import('./visor-tablas.js?v=353').then(m => { m.monta(V); return import('./visor-lookahead.js?v=353'); }).then(m => m.monta(V)).catch(e => console.error('visor-tablas / visor-lookahead', e));   // v0.35.0: Lookahead 4D se monta después de las tablas (reutiliza su acople y su selector de parámetros)
+  import('./visor-tablas.js?v=354').then(m => { m.monta(V); return import('./visor-lookahead.js?v=354'); }).then(m => m.monta(V)).catch(e => console.error('visor-tablas / visor-lookahead', e));   // v0.35.0: Lookahead 4D se monta después de las tablas (reutiliza su acople y su selector de parámetros)
 
   cargaLista().catch(e => { $('estadoCarga').textContent = 'No se pudo cargar: ' + e.message; });
 })();

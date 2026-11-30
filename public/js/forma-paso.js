@@ -134,7 +134,7 @@
   async function corre() {
     if (!C) throw new Error('Falta cdeg.js.');
     paso('prep', 'va');
-    const pr = await api(F + '/modelos/' + encodeURIComponent(VID) + '/preparar', { json: {} });
+    const pr = await api(F + '/modelos/' + encodeURIComponent(VID) + '/preparar', { json: Q.get('rehacer') === '1' ? { rehacer: true } : {} });
     avisa({ archivo: pr.archivo }); paso('prep', 'ok', 'versión ' + pr.version + ' en Forma');
     paso('indice', 'va', 'Autodesk entrega la base de propiedades…');
     paso('abrir', 'va'); await cargaLmv(); await inicia(pr.region); corta();
