@@ -261,3 +261,21 @@ body.sin-menu:not(.con-acople) #lienzoForma { left: 0; width: 100%; }
 body.vforma.sin-menu #lienzo.lzforma { left: 0; }
 body.vforma.sin-menu:not(.con-acople) .herramientas { left: 10px; }
 @media (max-width: 1100px) { .carril .pliega span.t { display: none; } }
+/* v0.36.2 · Lookahead 4D: los títulos no se confunden con los datos. La semana es una banda institucional que se pulsa (aísla todo lo de la semana); el sector,
+   una franja con su color de acento (aísla lo del sector en esa semana); la cabecera de las tablas lleva su línea de acento. */
+.la .tptabla th { background: var(--v-hundido2); color: var(--er-orc); box-shadow: inset 0 -2px 0 var(--er-or); }
+.la .tptabla tr.lasem td { background: var(--anin); color: #fff; font-weight: 400; padding: 7px 10px; border-bottom: 0; border-top: 6px solid var(--v-flota); position: sticky; top: 26px; z-index: 1; }
+.la .tptabla tr.lasem td > span { margin-right: 12px; vertical-align: middle; }
+.la .tptabla .lasemn { font-size: 13.5px; font-weight: 700; letter-spacing: .01em; }
+.la .tptabla .lasemf { font-size: 12.5px; opacity: .92; }
+.la .tptabla .lasemc { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 9px; border-radius: 10px; background: rgba(255, 255, 255, .18); }
+.la .tptabla .lasemc.corte { background: #f0b640; color: #1d1400; }
+.la .tptabla .lasemx { font-size: 11.5px; opacity: .85; }
+.la .tptabla tr.lasem.clic:hover td { background: var(--anin2); }
+.la .tptabla tr.lasem.sel td { background: var(--er-or); color: #fff; box-shadow: inset 5px 0 0 #f0b640; }
+.la .tptabla tr.lasec td { background: color-mix(in srgb, var(--er-or) 13%, var(--v-flota)); color: var(--er-orc); font-weight: 700; font-size: 12px; letter-spacing: .02em; padding: 5px 10px 5px 12px; box-shadow: inset 4px 0 0 var(--er-or); border-bottom: 1px solid color-mix(in srgb, var(--er-or) 30%, transparent); }
+.la .tptabla .lasecx { margin-left: 10px; font-weight: 400; font-size: 11px; color: var(--er-gr); letter-spacing: 0; }
+.la .tptabla tr.lasec.clic:hover td { background: color-mix(in srgb, var(--er-or) 22%, var(--v-flota)); }
+.la .tptabla tr.lasec.sel td { background: color-mix(in srgb, var(--er-or) 32%, var(--v-flota)); box-shadow: inset 6px 0 0 #f0b640; }
+.la .tptabla tr.lasem.lapas td { color: #fff; background: color-mix(in srgb, var(--anin) 70%, #5d6b7c); }   /* semanas ya pasadas: la misma banda, en un tono apagado */
+.la .tptabla tr.lasem.lapas.clic:hover td { background: color-mix(in srgb, var(--anin2) 70%, #5d6b7c); } .la .tptabla tr.lasem.lapas.sel td { background: var(--er-or); }

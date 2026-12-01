@@ -57,7 +57,7 @@ BD.q.corre('INSERT INTO llaves (id, nombre, huella, proyecto_id, creada, por) VA
 const ctx = { express, datosDir: DATOS, almacen, puerto: PUERTO, llaveInterna, nombreServidor: process.env.NOMBRE_CDE || 'CDE ANIN',
   requiereSesion: ACC.requiereSesion, requiereRol: ACC.requiereRol, requiereLlave: ACC.requiereLlave, creaLlave: ACC.creaLlave, rolEn: ACC.rolEn, esAdminGlobal: ACC.esAdminGlobal, sesionDe: ACC.sesionDe };
 
-app.get('/api/estado', (req, res) => res.json({ nombre: ctx.nombreServidor, version: VERSION, modoAcceso: ACC.MODO, visor: require('./compartido-visor/reporte-forma').versionVisor, hora: BD.ahora() }));
+app.get('/api/estado', (req, res) => res.json({ nombre: ctx.nombreServidor, version: VERSION, modoAcceso: ACC.MODO, visor: require('./compartido-visor/reporte-forma').versionVisor, hora: BD.ahora(), memoria: require('./lib/memoria').estado() }));   // v0.36.2: memoria (uso y tope, en MB) y hora de arranque: si arranque es reciente, el servidor se reinició
 ACC.monta(app);
 require('./lib/correspondencia').monta(app, Object.assign({ db: BD.db }, ctx));   // crea sus tablas antes de que cde.js las consulte
 require('./lib/gestion').monta(app, Object.assign({ db: BD.db }, ctx));           // compartir, suprimidos, marcas, atributos (tablas marcas/compartidos antes que cde.js)

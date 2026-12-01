@@ -99,7 +99,8 @@
   async function abre() {
     const caja = $('estadoCarga'); caja.classList.remove('oculto', 'lado'); caja.textContent = 'Consultando el modelo…';
     INFO = await api(F + '/modelos/' + encodeURIComponent(VID) + '/visor-forma');
-    if (!INFO.indice) { await preparaIndice(); INFO = await api(F + '/modelos/' + encodeURIComponent(VID) + '/visor-forma'); }
+    let avisoIdx = '';   // v0.36.2: si el índice no cabe en la memoria del servidor, el modelo se abre igual (sin las funciones del CDE) y se dice por qué
+    if (!INFO.indice) { try { await preparaIndice(); } catch (e) { if (e.codigo !== 'sin-memoria') throw e; avisoIdx = e.message; } INFO = await api(F + '/modelos/' + encodeURIComponent(VID) + '/visor-forma'); }
     caja.classList.remove('lado'); caja.textContent = 'Abriendo el visualizador de Autodesk…';
     const ifr = document.createElement('iframe'); ifr.id = 'lienzoForma'; ifr.title = 'Visualizador de Autodesk';
     await new Promise((ok, mal) => { ifr.onload = ok; ifr.onerror = () => mal(new Error('No se pudo abrir el lienzo.')); ifr.src = 'forma-lienzo.html?v=361'; document.body.appendChild(ifr); });
@@ -117,7 +118,7 @@
     let aviso = '';
     I = LZ.I;
     const P = LZ.piezas(400);
-    if (!EL) aviso = 'Este modelo aún no tiene índice en el CDE: se ve el modelo, pero las funciones del CDE no están activas.';
+    if (!EL) aviso = avisoIdx || 'Este modelo aún no tiene índice en el CDE: se ve el modelo, pero las funciones del CDE no están activas.';
     else if (!I) aviso = 'El visualizador de Autodesk no entregó la correspondencia de identificadores: se ve el modelo, pero las funciones del CDE no se activan para no mostrar datos cruzados.';
     else {
       const pares = (M) => P.muestra.map((d2) => { const fila = [M.v1(d2), LZ.nombreDe(d2)]; let p2 = d2; for (let k = 0; k < 6; k++) { const pa = LZ.padreDe(p2); if (!pa) break; const p1 = M.v1(pa), pn = LZ.nombreDe(pa); if (p1 > 0 && pn) fila.push(p1, pn); p2 = pa; } return fila; }).filter(f => f[0] > 0 && f[1]);
@@ -536,7 +537,7 @@
   import('./visor-ambientes.js?v=330').then(m => { m.monta(V); const am = MODULOS.ambientes, fl = MODULOS.flujos; MODULOS.ambientes = () => conGeometria('Niveles / Ambientes', am); MODULOS.flujos = () => conGeometria('Flujos hospitalarios', fl); }).catch(e => console.error('visor-ambientes', e));
 
   // v0.32.0 · Tablas de planificación (metrados por agrupación de parámetros, guardadas en el proyecto)
-  import('./visor-tablas.js?v=361').then(m => { m.monta(V); return import('./visor-lookahead.js?v=360'); }).then(m => m.monta(V)).catch(e => console.error('visor-tablas / visor-lookahead', e));   // v0.35.0: Lookahead 4D se monta después de las tablas (reutiliza su acople y su selector de parámetros)
+  import('./visor-tablas.js?v=361').then(m => { m.monta(V); return import('./visor-lookahead.js?v=362'); }).then(m => m.monta(V)).catch(e => console.error('visor-tablas / visor-lookahead', e));   // v0.35.0: Lookahead 4D se monta después de las tablas (reutiliza su acople y su selector de parámetros)
 
   cargaLista().catch(e => { $('estadoCarga').textContent = 'No se pudo cargar: ' + e.message; });
 })();

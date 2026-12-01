@@ -161,7 +161,7 @@
     for (;;) {
       const st = await api(F + '/modelos/' + encodeURIComponent(VID) + '/estado'), t = st.trabajo;
       if (!t) throw new Error('El CDE perdió el trabajo (¿se reinició?). Vuelve a intentarlo.');
-      if (t.error) throw new Error(t.error);
+      if (t.error) throw Object.assign(new Error(t.error), { codigo: t.codigo || '' });   // v0.36.2: «sin-memoria» deja abrir el modelo sin índice
       if (t.indice.estado === 'listo') { paso('indice', 'ok', num((t.indice.resumen || {}).elementos) + ' elementos'); break; }
       paso('indice', 'va', t.indice.texto || ''); await duerme(2000); corta();
     }
