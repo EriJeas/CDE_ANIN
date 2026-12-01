@@ -11,6 +11,7 @@ export function monta(V) {
   const { esc, api, num, panel, PID, DIMS } = V;
   const $ = (id) => document.getElementById(id);
   const T = { tablas: null, puede: false, params: null, vidParams: '', sec: null, vidSec: '', conMenu: false };
+  window.addEventListener('cde-menu', (e) => { if (e.detail && e.detail.visible) T.conMenu = true; });   // v0.36.1: si se muestra el menú con ☰ (visor-menu.js), la tabla ya no lo vuelve a ocultar
   const descarga = (nombre, contenido, tipo) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([contenido], { type: tipo || 'text/csv;charset=utf-8' })); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
   const csvDe = (filas) => '﻿' + filas.map(f => f.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(';')).join('\r\n');
   const f2 = (n) => (Math.round(n * 100) / 100).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -144,7 +145,7 @@ export function monta(V) {
     { const cab = document.createElement('span'); cab.id = 'tpCab'; const PES0 = pesDe(t), act = PES0.find(c => c.__sector);
       cab.innerHTML = '<button id="tvMenu" title="Muestra u oculta el menú de la izquierda">☰ Menú</button><button id="tvSector" title="Busca en todo el modelo los parámetros que guardan el sector, la zona, el bloque o el ambiente (por el nombre del parámetro y por sus valores) y reparte la tabla por el que elijas">Sector/zona/bloque/ambiente' + (act ? ': ' + esc(corto(act)) : '') + '</button>';
       const tit = $('ptitulo'); if (tit && tit.parentNode) tit.parentNode.insertBefore(cab, tit.nextSibling);
-      cab.querySelector('#tvMenu').onclick = () => { T.conMenu = !T.conMenu; document.body.classList.toggle('tp-sin-menu', !T.conMenu); ponAncho(anchoDe('tabla')); };
+      cab.querySelector('#tvMenu').onclick = () => { const oc = window.CDE_MENU ? window.CDE_MENU.oculto() : !T.conMenu; if (oc && window.CDE_MENU) window.CDE_MENU.muestra(); else { T.conMenu = oc; document.body.classList.toggle('tp-sin-menu', !T.conMenu); } ponAncho(anchoDe('tabla')); };   /* v0.36.1: también muestra el menú que se ocultó con «Ocultar menú» */
       cab.querySelector('#tvSector').onclick = async (ev) => {
         const b = ev.currentTarget, r0 = b.getBoundingClientRect(), d = document.createElement('div'); d.className = 'selparam'; d.style.position = 'fixed'; d.style.left = Math.min(r0.left, innerWidth - 400) + 'px'; d.style.top = (r0.bottom + 4) + 'px'; d.style.zIndex = 200; d.style.width = '390px';
         d.innerHTML = '<div class="g">Sector / zona / bloque / ambiente</div><div class="lista"><div class="o pista">⏳ Buscando en los parámetros y en sus valores… La primera vez en un modelo grande puede tardar.</div></div>'; document.body.appendChild(d);

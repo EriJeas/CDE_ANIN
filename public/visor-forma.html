@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Visor de Autodesk Forma · CDE ANIN</title>
 <link rel="stylesheet" href="css/cde.css?v=108">
-<link rel="stylesheet" href="css/visor.css?v=360">
+<link rel="stylesheet" href="css/visor.css?v=361">
 <link rel="stylesheet" href="css/visor-origen.css?v=330">
 <script src="js/visor-tema.js?v=330"></script>
 </head>
 <body class="visor vforma">
 <div class="vtop">
+  <button class="menutog" id="btnMenu" title="Ocultar el menú de módulos" aria-controls="carril">☰</button>
   <a class="marca" href="index.html" title="Volver al CDE"><img src="img/anin-logo.png" alt="ANIN">CDE<small>visor · Autodesk Forma</small></a>
   <span class="pastilla" id="proyectoNombre">…</span>
   <select id="selModelo"><option value="">Elige un modelo…</option></select>
@@ -41,7 +42,7 @@
   <div class="mod" data-m="ambientes"><span class="ico">⌂</span><span class="t">Niveles / Ambientes</span></div>
   <div class="mod" data-m="comparar"><span class="ico">⇄</span><span class="t">Comparar versiones</span></div>
   <div class="mod" data-m="flujos"><span class="ico">⇶</span><span class="t">Flujos hospitalarios</span></div>
-  <div class="abajo"><div class="sep"></div><div class="mod" data-m="ayuda"><span class="ico">?</span><span class="t">Ayuda</span></div></div>
+  <div class="abajo"><div class="pliega" id="carrilPliega" title="Oculta este menú para dar más ancho al modelo y a los paneles. Se vuelve a mostrar con ☰, arriba a la izquierda"><span class="ico">⇤</span><span class="t">Ocultar menú</span></div><div class="sep"></div><div class="mod" data-m="ayuda"><span class="ico">?</span><span class="t">Ayuda</span></div></div>
 </nav>
 <div class="panelmod oculto" id="panel"><div class="pcab" id="pcab"><span id="ptitulo">Filtros</span><button class="cerrar" id="pcerrar" title="Cerrar panel">✕</button><div class="linea"></div></div><div class="pcuerpo" id="pcuerpo"></div></div>
 <div class="panelmod panelder oculto" id="panelEl"><div class="pcab" id="pcabEl"><span>Elemento</span><button class="cerrar" id="pcerrarEl" title="Cerrar la ficha del elemento">✕</button><div class="linea"></div></div><div class="pcuerpo"><div id="elemFicha" class="elemficha"></div></div></div>
@@ -106,6 +107,7 @@
 </div>
 <div id="ventanas"></div>
 <script src="js/comun.js"></script>
+<script src="js/visor-menu.js?v=361"></script>
 <script src="js/visor-puente.js?v=330"></script>
 <script src="js/visor-origen/ventanas.js"></script>
 <script src="js/visor-origen/sectores.js"></script>
@@ -113,6 +115,6 @@
 <script src="js/visor-origen/modelos-planos.js"></script>
 <script src="vendor/xlsx.full.min.js" defer></script>
 <script src="vendor/pdf.min.js" defer></script>
-<script src="js/visor-forma.js?v=360"></script>
+<script src="js/visor-forma.js?v=361"></script>
 </body>
 </html>

@@ -71,6 +71,10 @@
       visor.addEventListener(Autodesk.Viewing.PROGRESS_UPDATE_EVENT, (e) => { if (e && typeof e.percent === 'number' && L.alAvance) try { L.alAvance(e.percent / 100); } catch (x) {} });
       visor.addEventListener(Autodesk.Viewing.GEOMETRY_LOADED_EVENT, () => { if (L.alGeometria) try { L.alGeometria(); } catch (x) {} });
       modelo = await visor.loadDocumentNode(doc, nodo, { keepCurrentModels: false });
+      /* v0.36.1 · la «silueta» de Autodesk (ghosting) viene ENCENDIDA por defecto y además queda guardada en el navegador: con ella, lo que el CDE
+         aísla deja el resto del modelo transparente (y con «Colorear por estado», coloreado), y parece que no se aisló nada. El CDE manda: arranca
+         apagada, igual que el botón «Silueta» de la barra del CDE (el mismo arreglo del visor de origen, metricas-cobie.js v1.134). */
+      L._fantasma = false; L.ajustaFantasma();
       L.I = await correspondencia(modelo); it = modelo.getInstanceTree();
       visor.addEventListener(Autodesk.Viewing.SELECTION_CHANGED_EVENT, (e) => { if (callado || !L.alSeleccionar) return; try { L.alSeleccionar((e && e.dbIdArray) || []); } catch (x) { console.warn(x); } });
       return { vista: (nodo.data && nodo.data.name) || '', ids: L.I ? L.I.tipo : 'sin-correspondencia' };
@@ -89,12 +93,15 @@
     /** ids: arreglo -> solo eso; null -> todo. ocultos: arreglo que además se oculta. */
     visibles(ids, ocultos) {
       if (!visor || !modelo) return;
+      if (ids && ids.length) L.ajustaFantasma();   // v0.36.1: aislar = el resto NO se ve (salvo que se pida «Silueta»), aunque el panel de ajustes de Autodesk la haya cambiado
       if (ids == null) visor.showAll(); else if (!ids.length) { visor.showAll(); visor.hide(it.getRootId(), modelo); } else visor.isolate(ids, modelo);
       if (ocultos && ocultos.length) visor.hide(ocultos, modelo);
     },
     /** Oculta además estos ids (los ambientes mientras no se pidan), sin tocar lo aislado. */
     ocultaAparte(ids) { if (!visor || !modelo) return; if (L._aparte && L._aparte.length) visor.show(L._aparte, modelo); L._aparte = ids || []; if (L._aparte.length) visor.hide(L._aparte, modelo); },
-    fantasma(si) { if (visor) visor.setGhosting(!!si); },
+    fantasma(si) { L._fantasma = !!si; L.ajustaFantasma(); },
+    /** v0.36.1 · deja la silueta de Autodesk como la pide el CDE (L._fantasma); solo la toca si es distinta. */
+    ajustaFantasma() { if (!visor) return; const q = !!L._fantasma; let hoy = null; try { hoy = visor.prefs && visor.prefs.get ? !!visor.prefs.get('ghosting') : null; } catch (e) {} if (hoy !== q) try { visor.setGhosting(q); } catch (e) {} },
     /** v0.33.0 · la barra de herramientas del visualizador de Autodesk sigue el modo claro u oscuro del CDE. */
     tema(oscuro) { L._oscuro = !!oscuro; try { if (visor && visor.setTheme) visor.setTheme(oscuro ? 'dark-theme' : 'light-theme'); } catch (e) {} },
     /** pares: [[id, [r, g, b] en sRGB 0..1], …]. Sustituye los colores anteriores. Por tandas, para no congelar la página con cientos de miles. */

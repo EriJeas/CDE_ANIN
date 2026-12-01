@@ -102,12 +102,13 @@
     if (!INFO.indice) { await preparaIndice(); INFO = await api(F + '/modelos/' + encodeURIComponent(VID) + '/visor-forma'); }
     caja.classList.remove('lado'); caja.textContent = 'Abriendo el visualizador de Autodesk…';
     const ifr = document.createElement('iframe'); ifr.id = 'lienzoForma'; ifr.title = 'Visualizador de Autodesk';
-    await new Promise((ok, mal) => { ifr.onload = ok; ifr.onerror = () => mal(new Error('No se pudo abrir el lienzo.')); ifr.src = 'forma-lienzo.html?v=360'; document.body.appendChild(ifr); });
+    await new Promise((ok, mal) => { ifr.onload = ok; ifr.onerror = () => mal(new Error('No se pudo abrir el lienzo.')); ifr.src = 'forma-lienzo.html?v=361'; document.body.appendChild(ifr); });
     LZ = ifr.contentWindow.LIENZO; if (!LZ) throw new Error('El lienzo no se inició.');
     LZ.alGeometria = () => { GEO = 1; pintaCifras(); };
     LZ.alAvance = (p) => { if (GEO < 1) { GEO = Math.min(0.99, p); pintaCifras(); } if (!caja.classList.contains('oculto') && caja.dataset.fase === 'geo') caja.textContent = 'Autodesk entrega la geometría… ' + Math.round(p * 100) + ' %'; };
     caja.dataset.fase = 'geo'; caja.textContent = 'Autodesk entrega el modelo…';
     const r = await LZ.abre({ urn: INFO.urn, region: INFO.region });
+    try { LZ.fantasma(FANTASMA); } catch (e) {}   // v0.36.1: la silueta de Autodesk sigue al botón «Silueta» del CDE (apagada salvo que se pida)
     try { if (LZ.tema && window.VTEMA) LZ.tema(VTEMA.lee() === 'oscuro'); } catch (e) {}
     try { if (LZ.modelo && LZ.modelo.isLoadDone && LZ.modelo.isLoadDone()) GEO = 1; } catch (e) {}
     caja.dataset.fase = ''; caja.textContent = 'Leyendo el índice del CDE…';
@@ -353,7 +354,7 @@
   (function arrastreElem() { const p = $('panelEl'), cab = $('pcabEl'); let a = null; cab.addEventListener('mousedown', (e) => { if (e.target.tagName === 'BUTTON') return; a = { x: e.clientX - p.offsetLeft, y: e.clientY - p.offsetTop }; e.preventDefault(); const lz = $('lienzoForma'); if (lz) lz.style.pointerEvents = 'none'; }); window.addEventListener('mousemove', (e) => { if (!a) return; p.style.left = Math.max(0, Math.min(innerWidth - 80, e.clientX - a.x)) + 'px'; p.style.top = Math.max(48, e.clientY - a.y) + 'px'; }); window.addEventListener('mouseup', () => { if (!a) return; a = null; const lz = $('lienzoForma'); if (lz) lz.style.pointerEvents = ''; }); })();
   MODULOS.elemento = () => { muestraElem(); pintaElemento(); };
   MODULOS.ayuda = () => panel('Ayuda', '<div class="grupo"><h4>Qué es este visor</h4><p>El modelo lo dibuja el <b>visualizador de Autodesk</b> con la traducción que Forma ya tiene del archivo: la geometría es la de Forma, completa. Las funciones de la izquierda son las del visor del CDE y trabajan con el índice de parámetros del CDE.</p></div>' +
-    '<div class="grupo"><h4>Dónde está cada cosa</h4><p><b>Izquierda:</b> módulos del CDE (filtros, sectores, inventario, planos, tableros, elemento). <b>Abajo a la izquierda:</b> Encuadrar, Aislar, Ocultar, Mostrar todo y Silueta. <b>Abajo al centro</b> (barra de Autodesk): órbita, encuadre, medir, sección, explosión, navegador del modelo, propiedades de Autodesk y ajustes. <b>Arriba a la derecha:</b> el cubo de vistas.</p></div>' +
+    '<div class="grupo"><h4>Dónde está cada cosa</h4><p><b>Izquierda:</b> módulos del CDE (filtros, sectores, inventario, planos, tableros, elemento). «<b>⇤ Ocultar menú</b>», al pie, lo oculta para dar más ancho al modelo y a los paneles; «<b>☰</b>», arriba a la izquierda, lo vuelve a mostrar. <b>Abajo a la izquierda:</b> Encuadrar, Aislar, Ocultar, Mostrar todo y Silueta (al aislar, el resto del modelo no se ve; con Silueta encendida queda como silueta transparente). <b>Abajo al centro</b> (barra de Autodesk): órbita, encuadre, medir, sección, explosión, navegador del modelo, propiedades de Autodesk y ajustes. <b>Arriba a la derecha:</b> el cubo de vistas.</p></div>' +
     '<div class="grupo"><h4>Ratón</h4><p>Arrastrar: girar · Rueda: acercar · Botón central o derecho: desplazar · Clic: seleccionar (abre «Elemento») · Doble clic: acercar al elemento.</p></div>' +
     '<div class="grupo"><h4>Módulos con geometría</h4><p>Conjuntos e interferencias, Niveles / Ambientes, Flujos hospitalarios, Comparar versiones e Incidencias leen las cajas, los triángulos y la cámara del visualizador de Autodesk. La primera vez que se abre uno en un modelo se miden sus objetos (unos segundos). En Comparar versiones se comparan los parámetros y se pintan los elementos nuevos y modificados; el desplazamiento geométrico y los eliminados en rojo se ven en el Visor GIS/BIM.</p></div>');
   for (const [k, t] of [])
@@ -535,7 +536,7 @@
   import('./visor-ambientes.js?v=330').then(m => { m.monta(V); const am = MODULOS.ambientes, fl = MODULOS.flujos; MODULOS.ambientes = () => conGeometria('Niveles / Ambientes', am); MODULOS.flujos = () => conGeometria('Flujos hospitalarios', fl); }).catch(e => console.error('visor-ambientes', e));
 
   // v0.32.0 · Tablas de planificación (metrados por agrupación de parámetros, guardadas en el proyecto)
-  import('./visor-tablas.js?v=360').then(m => { m.monta(V); return import('./visor-lookahead.js?v=360'); }).then(m => m.monta(V)).catch(e => console.error('visor-tablas / visor-lookahead', e));   // v0.35.0: Lookahead 4D se monta después de las tablas (reutiliza su acople y su selector de parámetros)
+  import('./visor-tablas.js?v=361').then(m => { m.monta(V); return import('./visor-lookahead.js?v=360'); }).then(m => m.monta(V)).catch(e => console.error('visor-tablas / visor-lookahead', e));   // v0.35.0: Lookahead 4D se monta después de las tablas (reutiliza su acople y su selector de parámetros)
 
   cargaLista().catch(e => { $('estadoCarga').textContent = 'No se pudo cargar: ' + e.message; });
 })();
