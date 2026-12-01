@@ -295,3 +295,7 @@ body.vforma.sin-menu:not(.con-acople) .herramientas { left: 10px; }
 #estadoCarga .vfuente { font-style: normal; font-size: 11px; opacity: .75; margin-top: 4px; } #estadoCarga .vfuente a { color: inherit; text-decoration: underline; }
 #estadoCarga.conespera { min-width: 380px; max-width: 460px; }
 #estadoCarga .vfase { text-align: center; }
+/* v0.36.11 · Lookahead 4D › Estructura: máscara de cada fecha y cómo se está leyendo */
+.la .lacampos select.lamasc1 { flex: 0 0 auto; width: 172px; font-size: 12px; padding: 5px 6px; }
+.la .lamuestra { margin: -1px 0 7px 176px; font-size: 11.5px; line-height: 1.4; }
+.la .lamuestra .mono { font-size: 11.5px; }
