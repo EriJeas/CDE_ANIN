@@ -1489,6 +1489,8 @@ const duerme = (ms) => new Promise(r => setTimeout(r, ms));
         r = await pide(F + '/enlaces/' + eD + '/sincronizar', { json: {} }); en = await esperaE(eD); const sinNada = en.resumen.nuevos === 0;
         r = await pide(F + '/enlaces/' + eD + '/sincronizar', { json: { deNuevo: true } }); en = await esperaE(eD); const a2 = docA();
         ok(sinNada && en.resumen.deNuevo === true && en.resumen.nuevos >= 1 && en.resumen.nuevos === en.resumen.documentos && a2.version_actual === a1b.version_actual + 1 && pedidos.filter(x => x.includes('/s3/')).length === desc0 + en.resumen.nuevos, 'v0.36.6: «Traer todo de nuevo» vuelve a bajar y subir la versión vigente aunque ya esté traída (entra como versión nueva); sin esa opción, una sincronización no repite nada ' + JSON.stringify({ sinNada, r: en.resumen, err: en.error, v: [a1b.version_actual, a2.version_actual], d: pedidos.filter(x => x.includes('/s3/')).length - desc0, it: (await pide(F + '/enlaces/' + eD + '/items')).j.items.map(x => [x.item, x.estado, String(x.detalle || '').slice(0, 60)]) }));
+        { const dos = q.todos('SELECT ruta_almacen FROM versiones WHERE contenedor_id = ? ORDER BY n DESC LIMIT 2', a2.id).map(x => fs.statSync(CTX.almacen.rutaAbsoluta(x.ruta_almacen)));
+          ok(dos.length === 2 && dos[0].ino === dos[1].ino && dos[0].nlink >= 2, 'v0.36.7: lo que «Traer todo de nuevo» trae idéntico comparte el archivo del disco con la versión anterior (no gasta disco)'); }
         // espacio en disco: si no cabe, no se descarga y queda el motivo con los números
         process.env.DISCO_MARGEN_MB = String(50 * 1024 * 1024);
         const desc1 = pedidos.filter(x => x.includes('/s3/')).length;
@@ -1503,7 +1505,7 @@ const duerme = (ms) => new Promise(r => setTimeout(r, ms));
         const sx2 = await fetch(B + '/api/proyectos/' + pd + '/subir?carpeta=' + encodeURIComponent('WIP/ETAPA 1/CONTRATISTA'), { method: 'POST', headers: { 'x-cde-llave': CTX.llaveInterna, 'x-cde-por': 'admin@anin.gob.pe', 'x-nombre': 'X-LOCAL.pdf', 'x-cde-archivo': encodeURIComponent(fuera) }, body: '' });
         ok(sx1.status === 400 && sx2.status === 400 && fs.existsSync(fuera), 'v0.36.6: subir un archivo local solo lo puede el conector interno y solo desde su carpeta de traspaso (desde una sesión o fuera de esa carpeta: rechazado)');
         const fc6 = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'modulos', 'forma-conector.js'), 'utf8');
-        ok(/Traer todo de nuevo \(versión vigente de cada archivo\)/.test(fc6) && /deNuevo: true/.test(fc6) && /se trajo todo de nuevo/.test(fc6) && /forma-conector\.js\?v=366/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8')), 'v0.36.6: el menú ⋯ del enlace tiene «Traer todo de nuevo (versión vigente de cada archivo)», con confirmación');
+        ok(/Traer todo de nuevo \(versión vigente de cada archivo\)/.test(fc6) && /deNuevo: true/.test(fc6) && /se trajo todo de nuevo/.test(fc6) && /forma-conector\.js\?v=36[6-9]/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8')), 'v0.36.6: el menú ⋯ del enlace tiene «Traer todo de nuevo (versión vigente de cada archivo)», con confirmación');
         await pide(F + '/enlaces/' + eD, { method: 'DELETE' });
       }
       // v0.13.3 — los modelos de Forma (NWD, sin lector libre) en el visor del CDE: indice desde la base de propiedades de la
@@ -2369,6 +2371,39 @@ const duerme = (ms) => new Promise(r => setTimeout(r, ms));
         let msg = ''; const t0 = Date.now(); try { await tr.baja(await fetch('http://127.0.0.1:' + sv.address().port + '/x'), dT, 700); } catch (e) { msg = e.message; }
         sv.closeAllConnections(); sv.close();
         ok(/no mandó datos/.test(msg) && Date.now() - t0 < 5000 && fs.readdirSync(dT).length === 0, 'v0.36.5: una descarga que deja de recibir datos falla sola (no detiene la sincronización) y no deja temporales'); }
+    }
+    console.log('26. v0.36.7 · Uso del disco: repetidos que comparten archivo, huérfanos, «Vaciar» con sus índices');
+    {
+      const CTX = require('../servidor').ctx, q = require('../lib/bd').q, ARQ = CTX.almacen;
+      const subeB = (nombre, cuerpo) => fetch(B + '/api/proyectos/' + pn + '/subir?carpeta=' + encodeURIComponent(WN), { method: 'POST', headers: { cookie: galleta, 'x-nombre': encodeURIComponent(nombre) }, body: cuerpo }).then(async x => ({ status: x.status, j: await x.json() }));
+      const datos = require('crypto').randomBytes(400 * 1024);
+      const u1 = await subeB('DISCO-PRUEBA-A.bin', datos), u2 = await subeB('DISCO-PRUEBA-B.bin', datos);
+      const rv = (x) => q.uno('SELECT * FROM versiones WHERE id = ?', x.j.version_id || x.j.version), v1 = rv(u1), v2 = rv(u2);
+      const s1 = fs.statSync(ARQ.rutaAbsoluta(v1.ruta_almacen)), s2 = fs.statSync(ARQ.rutaAbsoluta(v2.ruta_almacen));
+      ok(u1.status === 200 && u2.status === 200 && s1.ino === s2.ino && s1.nlink === 2 && v1.sha256 === v2.sha256, 'v0.36.7: dos versiones con el mismo contenido comparten un solo archivo del disco (enlace duro), cada una con su ruta');
+      // repetidos de antes (guardados dos veces): se ven y se juntan
+      const r2 = ARQ.rutaAbsoluta(v2.ruta_almacen); fs.unlinkSync(r2); fs.writeFileSync(r2, datos);
+      r = await pide('/api/admin/disco'); const rep0 = r.j.repetidos, cats = r.j.categorias.map(c => c.clave);
+      ok(r.status === 200 && rep0.archivos >= 1 && rep0.mb >= 0.3 && cats.includes('documentos') && cats.includes('bd') && r.j.disco && r.j.proyectos.some(x => x.pid === pn) && r.j.archivos.some(a => a.estado === 'repetido' && a.documento === 'DISCO-PRUEBA-B'), 'v0.36.7: «Uso del disco» mide por tipo y por proyecto, lista los archivos más pesados y detecta versiones repetidas guardadas dos veces ' + JSON.stringify(rep0));
+      r = await pide('/api/admin/disco/repetidos', { json: {} }); const s2b = fs.statSync(r2);
+      ok(r.status === 200 && r.j.archivos >= 1 && r.j.liberadoMb >= 0.3 && s2b.ino === s1.ino && fs.readFileSync(r2).equals(datos), 'v0.36.7: «Juntar repetidos» deja las versiones compartiendo un archivo (libera ' + r.j.liberadoMb + ' MB) y cada una se lee igual');
+      // huérfanos: lo de versiones que ya no existen y modificado hace más de 2 h; lo reciente no se toca
+      const hD = path.join(ARQ.raiz, pn, 'cdeprueba', 'vhuerfano1'), hI = path.join(DATOS, 'indices', 'vhuerfano1.forma.sqlite'), hR = path.join(ARQ.raiz, pn, 'cdeprueba', 'vreciente1');
+      fs.mkdirSync(hD, { recursive: true }); fs.mkdirSync(hR, { recursive: true }); fs.writeFileSync(path.join(hD, 'x.bin'), Buffer.alloc(300 * 1024)); fs.writeFileSync(hI, Buffer.alloc(200 * 1024)); fs.writeFileSync(path.join(hR, 'y.bin'), 'reciente');
+      const antes = new Date(Date.now() - 3 * 3600 * 1000); fs.utimesSync(path.join(hD, 'x.bin'), antes, antes); fs.utimesSync(hI, antes, antes);
+      r = await pide('/api/admin/disco'); const hu0 = r.j.huerfanos;
+      r = await pide('/api/admin/disco/huerfanos', { json: {} });
+      ok(hu0.archivos >= 2 && r.j.archivos >= 2 && !fs.existsSync(path.join(hD, 'x.bin')) && !fs.existsSync(hI) && fs.existsSync(path.join(hR, 'y.bin')) && fs.existsSync(ARQ.rutaAbsoluta(v1.ruta_almacen)), 'v0.36.7: «Borrar huérfanos» borra archivos e índices de versiones que ya no existen (si tienen más de 2 h) y no toca lo reciente ni lo que está en uso ' + JSON.stringify({ hu0, r: r.j }));
+      // «Vaciar» borra también los índices de las versiones (antes quedaban huérfanos)
+      const idxs = ['.forma.sqlite', '.forma.json', '.sqlite', '.sqlite.tp.1.json'].map(x => path.join(DATOS, 'indices', v1.id + x)); idxs.forEach(f => fs.writeFileSync(f, 'x'));
+      r = await pide('/api/proyectos/' + pn + '/contenedores/' + v1.contenedor_id, { method: 'DELETE' });
+      const rS = await pide('/api/proyectos/' + pn + '/suprimidos/vaciar', { json: { contenedores: [v1.contenedor_id] } });
+      ok(r.status === 200 && rS.status === 200 && idxs.every(f => !fs.existsSync(f)) && !fs.existsSync(ARQ.rutaAbsoluta(v1.ruta_almacen)) && fs.existsSync(r2) && fs.readFileSync(r2).equals(datos), 'v0.36.7: «Vaciar» borra los archivos y también todos los índices de esas versiones; la versión que compartía el archivo sigue intacta');
+      // solo un administrador
+      const gA = galleta; await entra('lector@anin.gob.pe'); r = await pide('/api/admin/disco'); const r403 = r.status; r = await pide('/api/admin/disco/huerfanos', { json: {} }); const r403b = r.status; galleta = gA;
+      ok(r403 === 403 && r403b === 403, 'v0.36.7: el uso del disco y sus limpiezas son solo para administradores del CDE');
+      const ih = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), cu = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'modulos', 'cuentas.js'), 'utf8'), fcj = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'modulos', 'forma-conector.js'), 'utf8'), dj = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'modulos', 'disco.js'), 'utf8');
+      ok(/js\/modulos\/disco\.js\?v=367/.test(ih) && /Uso del disco del CDE/.test(cu) && /fcDiscoVer/.test(fcj) && /data-tipo/.test(dj) && /data-pid/.test(dj) && /data-est/.test(dj) && /N\.ventana\('Uso del disco del CDE'/.test(dj), 'v0.36.7: «Uso del disco del CDE» se abre desde el menú del usuario (administradores) y desde la pestaña Autodesk Forma; sus cuadros filtran con clic');
     }
   } catch (e) { fallos++; console.log('  EXCEPCION ' + (e.stack || e)); }
   finally {

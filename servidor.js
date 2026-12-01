@@ -95,6 +95,7 @@ require('./lib/conector-forma').monta(app, ctx);
 require('./lib/conector-aconex').monta(app, ctx);
 require('./lib/conector-microsoft').monta(app, ctx);   // OneDrive y SharePoint (Microsoft Graph)
 require('./lib/contrato').monta(app, ctx);   // Línea de tiempo contractual
+require('./lib/disco').monta(app, ctx);      // v0.36.7 · uso del disco del CDE (administradores): qué ocupa cada cosa, huérfanos y repetidos
 require('./lib/perfiles').monta(app, ctx);   // foto de perfil de administradores y gestores (se guarda en la base, en el disco permanente)
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'no-existe', mensaje: 'Ruta no encontrada.' }));

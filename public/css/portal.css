@@ -710,3 +710,13 @@ html .opg .opgantt.lk .opga.at { background-color: rgba(226, 75, 74, .55); borde
 html .opg .opgantt.lk .opga.ok { background-color: #3fa34d; border-color: #2e7d32; } html .opg .opgantt.lk .opga.ok u { background-color: #3fa34d; }
 html .opg .opgantt.lk .opga.cr { box-shadow: 0 0 0 2px #df0b19; }
 html .opg .opgantt.lk .opgr { background-color: #8a99a8; } html .opg .opgantt.lk .opgr.at { background-color: #e24b4a; } html .opg .opgantt.lk .opgr u { background-color: #3fa34d; }
+/* v0.36.7 · Uso del disco del CDE */
+.dscab { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.dsbarra { display: flex; height: 18px; border-radius: 6px; overflow: hidden; border: 1px solid var(--borde); margin-bottom: 10px; background: var(--fondo); }
+.dsseg { display: block; height: 100%; cursor: pointer; min-width: 2px; } .dsseg.sel { outline: 2px solid var(--tinta, #111); outline-offset: -2px; } .dsseg.libre { background: transparent; cursor: default; }
+.dsgrid { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(360px, 1.4fr); gap: 10px; } .dsbloque { max-height: 230px; border: 1px solid var(--borde); border-radius: 6px; }
+.dspunto { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
+.dsgrid tr.sel td { background: var(--azul2, rgba(46, 125, 154, .15)); font-weight: 600; }
+@media (max-width: 760px) { .dsgrid { grid-template-columns: 1fr; } }
+.dsbloque td, .dslista td { white-space: normal; } .dsbloque td.num, .dslista td.num, .dsbloque th.num, .dslista th.num { white-space: nowrap; } .dsbloque table, .dslista table { table-layout: auto; width: 100%; }
+.dslista td:first-child { min-width: 220px; max-width: 420px; word-break: break-word; }

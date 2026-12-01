@@ -44,5 +44,6 @@
   };
   /** Lo que se añade al menú del usuario: su foto (administradores y gestores) y, con cuentas propias, la clave. */
   N.menuCuenta = () => { if (!N.YO) return []; const foto = N.YO.puedeFoto ? [{ texto: N.YO.foto ? 'Cambiar mi foto' : 'Poner mi foto', accion: () => N.miFoto() }] : [];
-    return foto.concat(N.YO.modo !== 'cuentas' ? [] : [{ texto: 'Cambiar mi clave', accion: () => N.cambiaClave(false) }].concat(N.YO.admin ? [{ texto: 'Cuentas de acceso', accion: () => N.gestionaCuentas() }] : [])); };
+    return foto.concat(N.YO.modo !== 'cuentas' ? [] : [{ texto: 'Cambiar mi clave', accion: () => N.cambiaClave(false) }].concat(N.YO.admin ? [{ texto: 'Cuentas de acceso', accion: () => N.gestionaCuentas() }] : []))
+      .concat(N.YO.admin && N.usoDisco ? [{ texto: 'Uso del disco del CDE', accion: () => N.usoDisco() }] : []); };   // v0.36.7
 })();
