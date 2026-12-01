@@ -285,3 +285,13 @@ body.vforma.sin-menu:not(.con-acople) .herramientas { left: 10px; }
 .la .lachip b { color: var(--er-or); font-size: 11px; }
 .la .lachip .lachipx { border: 0; background: transparent; color: var(--er-gr); padding: 0 5px; min-width: 0; height: 20px; line-height: 1; font-size: 14px; cursor: pointer; }
 .la .lachip .lachipx:hover { color: var(--aninr, #c8102e); }
+/* v0.36.10 · espera: barra de avance, tiempos y frases de la ANIN */
+#estadoCarga .vespera { margin-top: 10px; font-variant: normal; letter-spacing: 0; text-align: left; }
+#estadoCarga .vbarra { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--er-orc, #9fb3c8) 22%, transparent); overflow: hidden; }
+#estadoCarga .vbarra span { display: block; height: 100%; background: var(--er-or, #f0b640); border-radius: 4px; transition: width .6s ease; }
+#estadoCarga .vtiempos { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; font-size: 12.5px; margin-top: 5px; }
+#estadoCarga .vtiempos b { font-size: 13px; }
+#estadoCarga .vfrase { margin-top: 10px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--er-orc, #9fb3c8) 25%, transparent); font-size: 13px; line-height: 1.5; font-style: italic; min-height: 3em; }
+#estadoCarga .vfuente { font-style: normal; font-size: 11px; opacity: .75; margin-top: 4px; } #estadoCarga .vfuente a { color: inherit; text-decoration: underline; }
+#estadoCarga.conespera { min-width: 380px; max-width: 460px; }
+#estadoCarga .vfase { text-align: center; }

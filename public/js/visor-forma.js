@@ -68,6 +68,56 @@
     caja.innerHTML = esc(que) + '<br><button id="vfOtra" class="mini" style="margin-top:8px">Intentar de nuevo</button>'; $('vfOtra').onclick = () => location.reload();
   }
 
+  // ---------- v0.36.10 · ESPERA: barra de avance, tiempo transcurrido, tiempo que falta (aprox.) y frases de la ANIN ----------
+  // Frases tomadas de documentos oficiales de la ANIN (cada una con su fuente, que se muestra debajo). La Visión no se cita: en esos
+  // documentos el campo está vacío. Cada 5 frases va la frase que pidió el usuario.
+  const FUENTE_TG = { f: 'ANIN · Informe de transferencia de gestión (mayo 2025)', u: 'https://cdn.www.gob.pe/uploads/document/file/8119401/5401811-informe-de-transferencia-de-gestion-2025-pcm-anin-mayo.pdf' };
+  const FUENTE_RC = { f: 'ANIN · Informe de rendición de cuentas (marzo 2024)', u: 'https://cdn.www.gob.pe/uploads/document/file/6109393/5401811-informe-de-rendicion-de-cuentas-anin-2024-1-marzo.pdf' };
+  const FRASES_ANIN = [
+    Object.assign({ t: 'Nuestra misión: contribuir al cierre de la brecha de infraestructura para garantizar la efectiva prestación de servicios públicos.' }, FUENTE_RC),
+    Object.assign({ t: '…y dinamizar la economía en beneficio de la población y sus medios de vida, con enfoque territorial, de prevención y de sostenibilidad ambiental.' }, FUENTE_RC),
+    Object.assign({ t: 'La Ley N.° 31841 creó la ANIN: un organismo público ejecutor con autonomía funcional, administrativa, técnica y económica.' }, FUENTE_TG),
+    Object.assign({ t: 'Nos orientamos a resultados: cada acción apunta a los objetivos institucionales, con calidad y foco en el impacto para la ciudadanía.' }, FUENTE_RC),
+    Object.assign({ t: '34 instituciones educativas entregadas en 6 regiones, para más de 16 000 estudiantes.' }, FUENTE_TG),
+    Object.assign({ t: 'Tenemos vocación de servicio: escuchamos con empatía y respondemos con respeto y amabilidad.' }, FUENTE_RC),
+    Object.assign({ t: '6 establecimientos de salud culminados —entre ellos los hospitales de Sullana, Chulucanas, Yungay y Matucana— para más de 864 000 habitantes.' }, FUENTE_TG),
+    Object.assign({ t: 'Trabajamos en equipo: colaboramos, compartimos información y coordinamos esfuerzos con otras áreas.' }, FUENTE_RC),
+    Object.assign({ t: '7 soluciones integrales de mitigación ante desastres, en beneficio de más de 90 000 personas.' }, FUENTE_TG),
+    Object.assign({ t: 'Somos innovadores: buscamos soluciones nuevas con herramientas tecnológicas y metodologías ágiles.' }, FUENTE_TG),
+    Object.assign({ t: '99,9 % de ejecución del presupuesto 2024: S/ 5 224 millones.' }, FUENTE_TG),
+    Object.assign({ t: 'Simplificamos los trámites: reducimos pasos y demoras innecesarias.' }, FUENTE_RC)
+  ];
+  const FRASE_CADA_5 = 'Papitas dueño de LATAM gracias por renovarme';
+  let FRASE_N = 0, FRASE_I = 0;   // siguen de una espera a la otra (no vuelve a empezar por la misma frase)
+  const siguienteFrase = () => { FRASE_N++; if (FRASE_N % 6 === 0) return { t: FRASE_CADA_5 }; const x = FRASES_ANIN[FRASE_I % FRASES_ANIN.length]; FRASE_I++; return x; };
+  const reloj = (ms) => { const sg = Math.max(0, Math.round(ms / 1000)), h = Math.floor(sg / 3600), m = Math.floor((sg % 3600) / 60), x = sg % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+  /** Un panel de espera dentro de `caja`: html() lo pinta (con la clase .vespera) y se actualiza solo cada segundo; pon(fracción) mueve la barra. */
+  function espera(caja, calcula) {
+    const t0 = Date.now(); let pct = 0, faltaMs = null, frase = siguienteFrase(), vivo = true;
+    const interior = () => {
+      const tr = Date.now() - t0, p = Math.round(pct * 100);
+      const falta = pct >= 0.03 && tr >= 5000 && faltaMs != null ? 'faltan aprox. ' + reloj(faltaMs) : 'calculando cuánto falta…';
+      return '<div class="vbarra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p + '"><span style="width:' + p + '%"></span></div>' +
+        '<div class="vtiempos"><b>' + p + ' %</b><span>Transcurrido ' + reloj(tr) + ' · ' + falta + '</span></div>' +
+        '<div class="vfrase">' + esc(frase.t) + (frase.u ? '<div class="vfuente">Fuente: <a href="' + esc(frase.u) + '" target="_blank" rel="noopener">' + esc(frase.f) + '</a></div>' : '') + '</div>';
+    };
+    const repinta = () => { if (!vivo) return; if (calcula) try { api0.pon(calcula()); } catch (e) {} const el = caja.querySelector('.vespera'); if (el) el.innerHTML = interior(); };
+    const rT = setInterval(repinta, 1000), rF = setInterval(() => { frase = siguienteFrase(); repinta(); }, 8000);
+    const api0 = {
+      html: () => '<div class="vespera">' + interior() + '</div>',
+      pon(f) {
+        pct = Math.max(pct, Math.min(0.99, Math.max(0, Number(f) || 0)));   // la barra no retrocede; llega a 100 % al terminar
+        const tr = Date.now() - t0;
+        if (pct >= 0.03 && tr >= 5000) { const est = tr * (1 - pct) / pct; faltaMs = faltaMs == null ? est : faltaMs * 0.8 + est * 0.2; }   // promedio móvil: no salta a cada aviso
+      },
+      fin() { vivo = false; clearInterval(rT); clearInterval(rF); }
+    };
+    return api0;
+  }
+  // avance total de la preparación del índice: cada paso pesa según lo que suele tardar; un paso sin porcentaje avanza despacio con el tiempo
+  const PESO_PASO = { prep: 5, abrir: 10, geo: 30, mallas: 15, indice: 40 };
+  const avanceDe = (pasos) => { let s = 0, tot = 0; for (const [k, w] of Object.entries(PESO_PASO)) { tot += w; const x = pasos[k] || {}; if (x.e === 'ok') s += w; else if (x.e === 'va') { if (typeof x.p === 'number') s += w * Math.min(1, x.p > 1 ? x.p / 100 : x.p); else s += w * Math.min(0.9, 1 - Math.exp(-(Date.now() - (x.desde || Date.now())) / 120000)); } } return tot ? s / tot : 0; };
+
   // ---------- el índice, si el CDE aún no lo tiene: forma-paso.html?solo=indice (el mismo paso de siempre, sin armar geometría) ----------
   const PASOS = [['prep', 'Preparar'], ['abrir', 'Abrir la traducción de Autodesk'], ['geo', 'Traer la geometría'], ['mallas', 'Revisar los elementos'], ['indice', 'Índice de parámetros (en el servidor)']];
   /* v0.35.4 · volver a leer el índice de un modelo que ya lo tiene (sin suprimir ni volver a traer el documento): el mismo paso de siempre, con «rehacer» */
@@ -75,14 +125,14 @@
   async function rehaceIndice() { if (REHACER) return; REHACER = true; try { await preparaIndice(); } finally { REHACER = false; } location.reload(); }
   function preparaIndice() {
     return new Promise((ok, mal) => {
-      const caja = $('estadoCarga'), pasos = {}, x = LISTA.find(l => l.vid === VID) || {};
-      const pinta = (extra) => { caja.classList.remove('oculto'); caja.classList.add('lado'); caja.innerHTML = '<b>' + esc(x.contenedor || x.archivo || 'Modelo') + '</b><br><small>' + (REHACER ? 'El CDE vuelve a leer el índice de parámetros de este modelo con la base de propiedades de Autodesk. No se arma geometría ni se pide una traducción nueva. Tarda unos minutos; al terminar, el visor se recarga.' : INFO && INFO.reordenar ? 'El índice de este modelo se ordenó con una regla anterior: el CDE lo vuelve a ordenar (las líneas de centro pasan a ser elementos, como en Forma). No se arma geometría. Tarda unos minutos, una sola vez.' : 'Primera vez que se abre: el CDE arma su índice de parámetros con la base de propiedades de Autodesk (no se arma geometría). Tarda unos minutos; después abre directo.') + '</small><div class="fpasos">' + PASOS.map(([k, t]) => { const s = pasos[k] || {}; return '<div class="fpaso ' + (s.e || '') + '"><i>' + (s.e === 'ok' ? '✓' : s.e === 'mal' ? '✗' : s.e === 'va' ? '…' : '·') + '</i> ' + t + (s.t ? ' <small>' + esc(s.t) + '</small>' : '') + (s.e === 'va' && typeof s.p === 'number' ? ' <small>' + Math.round(s.p * 100) + ' %</small>' : '') + '</div>'; }).join('') + '</div>' + (extra || ''); };
+      const caja = $('estadoCarga'), pasos = {}, x = LISTA.find(l => l.vid === VID) || {}, ESP = espera(caja, () => avanceDe(pasos));   // v0.36.10
+      const pinta = (extra) => { ESP.pon(avanceDe(pasos)); caja.classList.remove('oculto'); caja.classList.add('lado'); caja.innerHTML = '<b>' + esc(x.contenedor || x.archivo || 'Modelo') + '</b><br><small>' + (REHACER ? 'El CDE vuelve a leer el índice de parámetros de este modelo con la base de propiedades de Autodesk. No se arma geometría ni se pide una traducción nueva. Tarda unos minutos; al terminar, el visor se recarga.' : INFO && INFO.reordenar ? 'El índice de este modelo se ordenó con una regla anterior: el CDE lo vuelve a ordenar (las líneas de centro pasan a ser elementos, como en Forma). No se arma geometría. Tarda unos minutos, una sola vez.' : 'Primera vez que se abre: el CDE arma su índice de parámetros con la base de propiedades de Autodesk (no se arma geometría). Tarda unos minutos; después abre directo.') + '</small><div class="fpasos">' + PASOS.map(([k, t]) => { const s = pasos[k] || {}; return '<div class="fpaso ' + (s.e || '') + '"><i>' + (s.e === 'ok' ? '✓' : s.e === 'mal' ? '✗' : s.e === 'va' ? '…' : '·') + '</i> ' + t + (s.t ? ' <small>' + esc(s.t) + '</small>' : '') + (s.e === 'va' && typeof s.p === 'number' ? ' <small>' + Math.round(s.p * 100) + ' %</small>' : '') + '</div>'; }).join('') + '</div>' + ESP.html() + (extra || ''); };
       const ifr = document.createElement('iframe'); ifr.id = 'fpaso'; ifr.title = 'Preparando el índice del modelo';
       const oye = (ev) => {
         const m = ev.data; if (ev.origin !== location.origin || !m || !m.cdePaso || m.vid !== VID) return;
-        if (m.k) { pasos[m.k] = { e: m.e, t: m.t, p: m.p }; pinta(); }
+        if (m.k) { pasos[m.k] = { e: m.e, t: m.t, p: m.p, desde: (pasos[m.k] && pasos[m.k].desde) || Date.now() }; pinta(); }
         if (m.fin) {
-          window.removeEventListener('message', oye);
+          window.removeEventListener('message', oye); ESP.fin();
           if (m.ok) { ifr.remove(); caja.classList.remove('lado'); ok(); return; }
           for (const k of Object.keys(pasos)) if (pasos[k].e === 'va') pasos[k].e = 'mal';
           ifr.remove(); caja.classList.remove('lado');
@@ -106,9 +156,12 @@
     await new Promise((ok, mal) => { ifr.onload = ok; ifr.onerror = () => mal(new Error('No se pudo abrir el lienzo.')); ifr.src = 'forma-lienzo.html?v=361'; document.body.appendChild(ifr); });
     LZ = ifr.contentWindow.LIENZO; if (!LZ) throw new Error('El lienzo no se inició.');
     LZ.alGeometria = () => { GEO = 1; pintaCifras(); };
-    LZ.alAvance = (p) => { if (GEO < 1) { GEO = Math.min(0.99, p); pintaCifras(); } if (!caja.classList.contains('oculto') && caja.dataset.fase === 'geo') caja.textContent = 'Autodesk entrega la geometría… ' + Math.round(p * 100) + ' %'; };
-    caja.dataset.fase = 'geo'; caja.textContent = 'Autodesk entrega el modelo…';
-    const r = await LZ.abre({ urn: INFO.urn, region: INFO.region });
+    // v0.36.10 · mientras Autodesk entrega el modelo: barra, tiempos y frases (el texto de la fase va arriba)
+    const ESP2 = espera(caja), fase2 = (t) => { const el = caja.querySelector('.vfase'); if (el) el.textContent = t; else caja.innerHTML = '<div class="vfase">' + esc(t) + '</div>' + ESP2.html(); };
+    caja.innerHTML = ''; caja.classList.add('conespera');
+    LZ.alAvance = (p) => { if (GEO < 1) { GEO = Math.min(0.99, p); pintaCifras(); } if (!caja.classList.contains('oculto') && caja.dataset.fase === 'geo') { ESP2.pon(p); fase2('Autodesk entrega la geometría… ' + Math.round(p * 100) + ' %'); } };
+    caja.dataset.fase = 'geo'; fase2('Autodesk entrega el modelo…');
+    let r; try { r = await LZ.abre({ urn: INFO.urn, region: INFO.region }); } finally { ESP2.fin(); caja.classList.remove('conespera'); }
     try { LZ.fantasma(FANTASMA); } catch (e) {}   // v0.36.1: la silueta de Autodesk sigue al botón «Silueta» del CDE (apagada salvo que se pida)
     try { if (LZ.tema && window.VTEMA) LZ.tema(VTEMA.lee() === 'oscuro'); } catch (e) {}
     try { if (LZ.modelo && LZ.modelo.isLoadDone && LZ.modelo.isLoadDone()) GEO = 1; } catch (e) {}

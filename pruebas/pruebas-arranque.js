@@ -2482,6 +2482,20 @@ const duerme = (ms) => new Promise(r => setTimeout(r, ms));
       ok(/id="dsLector"/.test(dj) && /\/api\/admin\/lector-propio/.test(dj) && /Lector propio de modelos \(visor del CDE\)/.test(dj), 'v0.36.9: el interruptor está en «Uso del disco del CDE», con confirmación');
       for (let i = 0; i < 200 && ['en-cola', 'convirtiendo', 'armando'].includes((q.uno('SELECT estado FROM indices_modelo WHERE version_id = ?', vid2) || {}).estado); i++) await duerme(200);
     }
+    console.log('29. v0.36.10 · Espera en el Visor de Autodesk Forma: barra de avance, tiempos y frases de la ANIN');
+    {
+      const vf = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'visor-forma.js'), 'utf8'), vh = fs.readFileSync(path.join(__dirname, '..', 'public', 'visor-forma.html'), 'utf8'), css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'visor.css'), 'utf8');
+      const bloque = vf.slice(vf.indexOf('  // ---------- v0.36.10 · ESPERA'), vf.indexOf('  // ---------- el índice, si el CDE aún no lo tiene'));
+      const vm = require('vm'), cx = { esc: (t) => String(t), setInterval, clearInterval, Date, Math, Object, Number, String };
+      vm.createContext(cx); vm.runInContext(bloque + '; this.siguienteFrase = siguienteFrase; this.avanceDe = avanceDe; this.espera = espera;', cx);
+      const sec = Array.from({ length: 12 }, () => cx.siguienteFrase());
+      ok(sec[5].t === 'Papitas dueño de LATAM gracias por renovarme' && sec[11].t === sec[5].t && sec.filter((x, i) => i % 6 !== 5).every(x => x.u && /^https:\/\/cdn\.www\.gob\.pe\//.test(x.u) && x.f), 'v0.36.10: las frases de la ANIN van con su fuente oficial (gob.pe) y, cada 5 frases, la frase pedida ' + JSON.stringify(sec.map(x => x.t.slice(0, 18))));
+      const a1 = cx.avanceDe({ prep: { e: 'ok' }, abrir: { e: 'ok' }, geo: { e: 'va', p: 0.5 } }), a2 = cx.avanceDe({ prep: { e: 'ok' }, abrir: { e: 'ok' }, geo: { e: 'ok' }, mallas: { e: 'ok' }, indice: { e: 'ok' } });
+      ok(Math.abs(a1 - 0.3) < 1e-9 && a2 === 1, 'v0.36.10: el avance total suma los pasos según lo que suele tardar cada uno (' + a1 + ', ' + a2 + ')');
+      const caja = { querySelector: () => null }, E = cx.espera(caja); E.pon(0.42); const h = E.html(); E.fin();
+      ok(/class="vbarra"/.test(h) && /width:42%/.test(h) && /42 %/.test(h) && /Transcurrido 0:00/.test(h) && /calculando cuánto falta/.test(h) && /class="vfrase"/.test(h), 'v0.36.10: el panel de espera tiene la barra con el porcentaje, el tiempo transcurrido y lo que falta (aprox., después de unos segundos)');
+      ok(/ESP\.html\(\)/.test(vf) && /espera\(caja, \(\) => avanceDe\(pasos\)\)/.test(vf) && /ESP2\.pon\(p\)/.test(vf) && /visor-forma\.js\?v=3610/.test(vh) && /visor\.css\?v=3610/.test(vh) && /#estadoCarga \.vbarra/.test(css), 'v0.36.10: la espera aparece al preparar el índice (primera vez) y mientras Autodesk entrega el modelo');
+    }
   } catch (e) { fallos++; console.log('  EXCEPCION ' + (e.stack || e)); }
   finally {
     srv.close(); try { require('../compartido-visor/indice-modelos'); } catch (e) {}
