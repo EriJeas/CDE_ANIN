@@ -1461,9 +1461,50 @@ const duerme = (ms) => new Promise(r => setTimeout(r, ms));
         CTX.forma.retomaSincs(); await duerme(100); en = (await pide(F + '/enlaces')).j.enlaces.find(z => z.id === eF);
         ok(!(en.trabajo && en.trabajo.estado === 'corriendo') && /3 veces/.test(en.resumen.aviso || '') && !fs.existsSync(SA), 'v0.36.5: si se retomó 3 veces sin traer nada nuevo (una caída que se repite), ya no se retoma y el enlace lo dice');
         const fc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'modulos', 'forma-conector.js'), 'utf8'), ih = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-        ok(/se retomó sola tras/.test(fc) && /retomada sola tras un reinicio/.test(fc) && /r\.aviso \?/.test(fc) && /forma-conector\.js\?v=365/.test(ih), 'v0.36.5: la tabla de enlaces dice cuando una sincronización se retomó sola y muestra el aviso si dejó de retomarse');
+        ok(/se retomó sola tras/.test(fc) && /retomada sola tras un reinicio/.test(fc) && /r\.aviso \?/.test(fc) && /forma-conector\.js\?v=36[5-9]/.test(ih), 'v0.36.5: la tabla de enlaces dice cuando una sincronización se retomó sola y muestra el aviso si dejó de retomarse');
         const cf = fs.readFileSync(path.join(__dirname, '..', 'lib', 'conector-forma.js'), 'utf8');
         ok(/MEM\.espera\(0\.8,/.test(cf) && /AbortController\(\), rlD = setTimeout/.test(cf), 'v0.36.5: la sincronización frena si la memoria pasa del 80 % del tope y una descarga que Autodesk no responde en 2 min falla en vez de colgarla');
+      }
+      { // v0.36.6 · lo que ya está en el CDE en otra carpeta se trae igual (versión nueva donde vive); «Traer todo de nuevo»; espacio en disco; mover en vez de copiar
+        const CTX = require('../servidor').ctx, q = require('../lib/bd').q;
+        const esperaE = async (eid) => { for (let i = 0; i < 150; i++) { const x = (await pide(F + '/enlaces')).j.enlaces.find(z => z.id === eid); if (x && (!x.trabajo || x.trabajo.estado !== 'corriendo') && x.ultimo) return x; await duerme(100); } return null; };
+        const cidA = (q.uno("SELECT contenedor_id FROM forma_items WHERE enlace_id = ? AND item = 'urn:i:A' AND estado = 'traido' ORDER BY n_forma DESC LIMIT 1", eF) || {}).contenedor_id;
+        const docA = () => q.uno('SELECT id, nombre, carpeta, version_actual FROM contenedores WHERE id = ?', cidA);
+        const a0 = docA();
+        r = await pide(F + '/enlaces', { json: { hub: 'b.hub1', hubNombre: 'ANIN', proyecto: 'b.p1', proyectoNombre: '_DEO-100017-SECHURA', carpeta: 'urn:f:raiz', carpetaNombre: 'Project Files', carpetaCde: 'WIP/ETAPA 2/SUPERVISION', subcarpetas: false, versiones: 'ultima', incidencias: false } }); const eD = r.j.id;
+        await duerme(150); en = await esperaE(eD);   // al crear el enlace se sincroniza
+        const iD = (await pide(F + '/enlaces/' + eD + '/items')).j.items.filter(x => x.item === 'urn:i:A'), a1 = docA();
+        ok(r.status === 200 && iD.length === 1 && iD[0].estado === 'traido' && /Ya estaba en el CDE: entró como versión nueva \(V\d+\) donde vive el documento, WIP\/ETAPA 1\/CONTRATISTA/.test(iD[0].detalle || '') && a1.id === a0.id && a1.version_actual === a0.version_actual + 1 && a1.carpeta === a0.carpeta && !q.uno("SELECT 1 FROM contenedores WHERE proyecto_id = ? AND nombre = ? AND carpeta = 'WIP/ETAPA 2/SUPERVISION'", pd, a0.nombre),
+          'v0.36.6: un archivo que ya está en el CDE en otra carpeta se trae igual, como versión nueva del mismo documento donde vive (antes: «Omitido», para siempre) ' + JSON.stringify({ e: iD.map(x => [x.estado, String(x.detalle || '').slice(0, 90)]), v: [a0.version_actual, a1.version_actual] }));
+        const tras = path.join(CTX.almacen.raiz, '_traspaso'), vA = q.uno('SELECT ruta_almacen, sha256, tamano FROM versiones WHERE contenedor_id = ? ORDER BY n DESC LIMIT 1', a1.id);
+        const shaA = require('crypto').createHash('sha256').update(fs.readFileSync(CTX.almacen.rutaAbsoluta(vA.ruta_almacen))).digest('hex');
+        ok((!fs.existsSync(tras) || fs.readdirSync(tras).length === 0) && shaA === vA.sha256 && vA.tamano > 0, 'v0.36.6: lo que baja el conector se mueve al almacén (no se copia: un archivo ocupa el disco una vez) y su huella coincide');
+        // un «Omitido: ya está en el CDE» que quedó de antes se vuelve a intentar en la siguiente sincronización
+        q.corre("UPDATE forma_items SET estado = 'omitido', detalle = 'Ya está en el CDE: Este contenedor vive en WIP/ETAPA 1/CONTRATISTA; las versiones nuevas van a la misma carpeta.' WHERE enlace_id = ? AND item = 'urn:i:A'", eD);
+        r = await pide(F + '/enlaces/' + eD + '/sincronizar', { json: {} }); en = await esperaE(eD); const a1b = docA();
+        const iD2 = (await pide(F + '/enlaces/' + eD + '/items')).j.items.filter(x => x.item === 'urn:i:A');
+        ok(r.status === 200 && en.resumen.nuevos === 1 && iD2[0].estado === 'traido' && a1b.version_actual === a1.version_actual + 1, 'v0.36.6: lo que antes quedó «Omitido: ya está en el CDE» se vuelve a intentar en la siguiente sincronización ' + JSON.stringify({ st: r.status, n: en.resumen.nuevos, e: iD2.map(x => x.estado) }));
+        // «Traer todo de nuevo»: la versión vigente de cada archivo, aunque ya se haya traído
+        const desc0 = pedidos.filter(x => x.includes('/s3/')).length;
+        r = await pide(F + '/enlaces/' + eD + '/sincronizar', { json: {} }); en = await esperaE(eD); const sinNada = en.resumen.nuevos === 0;
+        r = await pide(F + '/enlaces/' + eD + '/sincronizar', { json: { deNuevo: true } }); en = await esperaE(eD); const a2 = docA();
+        ok(sinNada && en.resumen.deNuevo === true && en.resumen.nuevos >= 1 && en.resumen.nuevos === en.resumen.documentos && a2.version_actual === a1b.version_actual + 1 && pedidos.filter(x => x.includes('/s3/')).length === desc0 + en.resumen.nuevos, 'v0.36.6: «Traer todo de nuevo» vuelve a bajar y subir la versión vigente aunque ya esté traída (entra como versión nueva); sin esa opción, una sincronización no repite nada ' + JSON.stringify({ sinNada, r: en.resumen, err: en.error, v: [a1b.version_actual, a2.version_actual], d: pedidos.filter(x => x.includes('/s3/')).length - desc0, it: (await pide(F + '/enlaces/' + eD + '/items')).j.items.map(x => [x.item, x.estado, String(x.detalle || '').slice(0, 60)]) }));
+        // espacio en disco: si no cabe, no se descarga y queda el motivo con los números
+        process.env.DISCO_MARGEN_MB = String(50 * 1024 * 1024);
+        const desc1 = pedidos.filter(x => x.includes('/s3/')).length;
+        r = await pide(F + '/enlaces/' + eD + '/sincronizar', { json: { deNuevo: true } }); en = await esperaE(eD);
+        const iE = (await pide(F + '/enlaces/' + eD + '/items')).j.items.find(x => x.item === 'urn:i:A');
+        delete process.env.DISCO_MARGEN_MB;
+        ok(iE.estado === 'error' && /No hay espacio en el disco del CDE: este archivo pesa \d+ MB y quedan [\d.]+ GB libres de [\d.]+ GB/.test(iE.detalle || '') && pedidos.filter(x => x.includes('/s3/')).length === desc1, 'v0.36.6: si el archivo no cabe en el disco del CDE, no se descarga y el Detalle dice cuánto pesa y cuánto queda libre (antes: ENOSPC a medias) ' + String(iE.detalle || '').slice(0, 140));
+        r = await pide('/api/estado'); ok(r.j.disco && r.j.disco.libreMb > 0 && r.j.disco.totalMb >= r.j.disco.libreMb, 'v0.36.6: /api/estado muestra el espacio libre y total del disco del CDE');
+        // /subir solo acepta un archivo local del conector interno y desde su carpeta de traspaso
+        fs.mkdirSync(tras, { recursive: true }); const fuera = path.join(DATOS, 'fuera.pdf'); fs.writeFileSync(fuera, '%PDF-1.4');
+        const sx1 = await fetch(B + '/api/proyectos/' + pd + '/subir?carpeta=' + encodeURIComponent('WIP/ETAPA 1/CONTRATISTA'), { method: 'POST', headers: { cookie: galleta, 'x-nombre': 'X-LOCAL.pdf', 'x-cde-archivo': encodeURIComponent(fuera) }, body: '' });
+        const sx2 = await fetch(B + '/api/proyectos/' + pd + '/subir?carpeta=' + encodeURIComponent('WIP/ETAPA 1/CONTRATISTA'), { method: 'POST', headers: { 'x-cde-llave': CTX.llaveInterna, 'x-cde-por': 'admin@anin.gob.pe', 'x-nombre': 'X-LOCAL.pdf', 'x-cde-archivo': encodeURIComponent(fuera) }, body: '' });
+        ok(sx1.status === 400 && sx2.status === 400 && fs.existsSync(fuera), 'v0.36.6: subir un archivo local solo lo puede el conector interno y solo desde su carpeta de traspaso (desde una sesión o fuera de esa carpeta: rechazado)');
+        const fc6 = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'modulos', 'forma-conector.js'), 'utf8');
+        ok(/Traer todo de nuevo \(versión vigente de cada archivo\)/.test(fc6) && /deNuevo: true/.test(fc6) && /se trajo todo de nuevo/.test(fc6) && /forma-conector\.js\?v=366/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8')), 'v0.36.6: el menú ⋯ del enlace tiene «Traer todo de nuevo (versión vigente de cada archivo)», con confirmación');
+        await pide(F + '/enlaces/' + eD, { method: 'DELETE' });
       }
       // v0.13.3 — los modelos de Forma (NWD, sin lector libre) en el visor del CDE: indice desde la base de propiedades de la
       // traduccion que Autodesk ya tiene y geometria leida en el navegador (aqui, un modelo falso del visor de Autodesk)
@@ -2318,7 +2359,7 @@ const duerme = (ms) => new Promise(r => setTimeout(r, ms));
       // el servidor se relanza con el montón de JS y la memoria nativa a la medida del tope (solo con tope conocido)
       { const D3 = fs.mkdtempSync(path.join(os.tmpdir(), 'cde-monton-')), envS = Object.assign({}, process.env, { DATOS_DIR: D3, PORT: '0', MEMORIA_MB: '512' }); delete envS.NODE_OPTIONS; delete envS.MALLOC_ARENA_MAX; delete envS.MALLOC_MMAP_THRESHOLD_; delete envS.MALLOC_TRIM_THRESHOLD_; delete envS.CDE_MONTON_LISTO;
         const prog = "const v8=require('v8'); if (process.env.CDE_MONTON_LISTO) { console.log(JSON.stringify({ monton: Math.round(v8.getHeapStatistics().heap_size_limit/1048576), arena: process.env.MALLOC_ARENA_MAX, mmap: process.env.MALLOC_MMAP_THRESHOLD_, pid: process.pid })); process.exit(0); }";
-        const archP = path.join(__dirname, '..', '_prueba-monton.js'); fs.writeFileSync(archP, fs.readFileSync(path.join(__dirname, '..', 'servidor.js'), 'utf8').replace("(() => {\n  if (require.main !== module || process.env.CDE_MONTON_LISTO", prog + "\n(() => {\n  if (require.main !== module || process.env.CDE_MONTON_LISTO"));
+        const archP = path.join(__dirname, '..', '_prueba-monton.js'); fs.writeFileSync(archP, fs.readFileSync(path.join(__dirname, '..', 'servidor.js'), 'utf8').replace("let AJUSTE_MEM = ", prog + "\nlet AJUSTE_MEM = "));
         const sx = spawnSync(process.execPath, [archP], { env: envS, encoding: 'utf8', timeout: 30000 }); try { fs.unlinkSync(archP); } catch (e) {}
         let jx = {}; try { jx = JSON.parse(String(sx.stdout).trim().split(/\n/).pop()); } catch (e) {}
         ok(jx.monton > 250 && jx.monton < 420 && jx.arena === '2' && jx.mmap === '131072', 'v0.36.5: con un tope de 512 MB, el servidor se relanza a sí mismo (mismo proceso) con el montón de JS al 60 % del tope y la memoria nativa que se libera devuelta al sistema ' + JSON.stringify(jx) + String(sx.stderr || '').slice(0, 160));
