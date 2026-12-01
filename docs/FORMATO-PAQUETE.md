@@ -3,6 +3,11 @@
 Un modelo publicado al CDE viaja en **dos partes**, por el mismo protocolo que el visor usa con su portal
 (`inicio → trozos → fin`, ver `lib/modelos.js`):
 
+> **v0.36.9 · Lector propio apagado.** Mientras el visor propio del CDE está en pausa (interruptor en «Uso del disco del CDE»),
+> `POST /api/modelos/:pid/:vid/indice/inicio` responde **409** `{ "error": "lector-apagado", "mensaje": "…" }`: el modelo ya quedó
+> guardado con la subida normal y no hace falta enviar el índice ni la geometría. El complemento debe mostrar el mensaje y terminar
+> sin error de publicación.
+
 ## 1. Indice de parametros (trozos JSON, gzip)
 
 **Formato identico al de `public/js/exporta-indice.js` del Visor BIM** (asi las cifras del CDE son las del visor y el

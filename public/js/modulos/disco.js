@@ -28,6 +28,9 @@
         '<button class="mini" id="dsAct">Actualizar</button>' +
         '<button class="mini" id="dsRep"' + (d.repetidos.archivos ? '' : ' disabled') + ' title="Versiones con el mismo contenido pasan a compartir un solo archivo del disco">Juntar repetidos · libera ' + gb(d.repetidos.mb) + '</button>' +
         '<button class="mini" id="dsHue"' + (d.huerfanos.archivos ? '' : ' disabled') + ' title="Archivos e índices de versiones que ya no existen en el CDE">Borrar huérfanos · libera ' + gb(d.huerfanos.mb) + '</button></div>' +
+        (d.lectorPropio ? '<div class="dslector"><b style="white-space:nowrap">Lector propio de modelos (visor del CDE): ' + (d.lectorPropio.encendido ? '<span style="color:var(--verde)">encendido</span>' : '<span style="color:var(--rojo)">apagado</span>') + '</b><span class="pista crece">' +
+          (d.lectorPropio.encendido ? 'Cada IFC o RVT que se sube se lee y se guarda su índice y su geometría para el visor propio (pide memoria y disco), y se aceptan los índices de los complementos.' : 'Los modelos que se suben se guardan, pero el CDE no los lee ni guarda su índice y su geometría para el visor propio, ni acepta los de los complementos. El Visor de Autodesk Forma no depende de esto.') +
+          (d.lectorPropio.fecha ? ' Cambiado el ' + new Date(d.lectorPropio.fecha).toLocaleString() + '.' : '') + '</span><button class="mini" id="dsLector">' + (d.lectorPropio.encendido ? 'Apagar' : 'Encender') + '</button></div>' : '') +
         '<div class="dsbarra">' + barra + '<span class="dsseg libre" style="width:' + (dsc.libreMb / tot * 100) + '%" title="Libre: ' + gb(dsc.libreMb) + '"></span></div>' +
         '<div class="dsgrid"><div class="acctabla dsbloque"><table><thead><tr><th>Tipo</th><th class="num">Ocupa</th><th class="num">Archivos</th></tr></thead><tbody>' +
         d.categorias.map(c => '<tr class="acfila' + (F.tipo === c.clave ? ' sel' : '') + '" data-tipo="' + esc(c.clave) + '"><td><i class="dspunto" style="background:' + (COL[c.clave] || '#5d6b7c') + '"></i>' + esc(c.nombre) + '</td><td class="num">' + gb(c.mb) + '</td><td class="num">' + c.archivos + '</td></tr>').join('') +
@@ -53,6 +56,11 @@
       const des = v.querySelector('#dsDes'); if (des) des.onclick = () => { sel.clear(); pinta(); };
       const bor = v.querySelector('#dsBor'); if (bor) bor.onclick = () => borra();
       v.querySelector('#dsAct').onclick = carga;
+      const lec = v.querySelector('#dsLector'); if (lec) lec.onclick = async () => {   // v0.36.9
+        const enc = !d.lectorPropio.encendido;
+        if (!(await N.confirma(enc ? '¿Encender el lector propio?' : '¿Apagar el lector propio?', enc ? 'Desde ahora, cada IFC o RVT que se suba se leerá y se guardará su índice y su geometría para el visor propio (pide memoria y disco). Lo ya subido no se lee solo: usa «Procesar» en cada modelo.' : 'Desde ahora, los modelos que se suban se guardan, pero el CDE no los lee ni guarda su índice y su geometría para el visor propio. Lo ya guardado no se borra: puedes borrarlo aquí mismo (tipo «Índices y geometría de modelos»).', enc ? 'Encender' : 'Apagar'))) return;
+        try { await api('/api/admin/lector-propio', { method: 'PUT', json: { encendido: enc } }); N.toast('Lector propio ' + (enc ? 'encendido' : 'apagado') + '.'); } catch (e) { N.toast(esc(e.message), 'mal'); } carga();
+      };
       v.querySelector('#dsRep').onclick = async () => {
         if (!(await N.confirma('¿Juntar las versiones repetidas?', d.repetidos.archivos + ' archivo(s) tienen exactamente el mismo contenido que otra versión. Pasan a compartir un solo archivo del disco (libera ' + gb(d.repetidos.mb) + '). Cada versión sigue con su archivo y se puede descargar igual.', 'Juntar'))) return;
         try { const r = await api('/api/admin/disco/repetidos', { json: {} }); N.toast('Se juntaron ' + r.archivos + ' archivo(s): se liberaron ' + gb(r.liberadoMb) + '.', 'bien'); } catch (e) { N.toast(esc(e.message), 'mal'); } carga();

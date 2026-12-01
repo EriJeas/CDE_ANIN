@@ -724,3 +724,5 @@ html .opg .opgantt.lk .opgr { background-color: #8a99a8; } html .opg .opgantt.lk
 .dsacc { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; } .dsacc label { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
 .dslista tr.dsmarca td { background: rgba(192, 57, 43, .10); }
 .dsopc { border: 1px solid var(--borde); border-radius: 6px; padding: 8px 10px; margin: 8px 0; } .dsopc label { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; font-weight: normal; } .dsopc input { margin-top: 3px; }
+/* v0.36.9 · interruptor del lector propio en «Uso del disco» */
+.dslector { display: flex; gap: 10px; align-items: center; border: 1px solid var(--borde); border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; flex-wrap: wrap; }

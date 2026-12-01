@@ -10,6 +10,7 @@
 const fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib');
 const DATOS = fs.mkdtempSync(path.join(os.tmpdir(), 'cde-prueba-'));
 Object.assign(process.env, { DATOS_DIR: DATOS, MODO_ACCESO: 'local', ACCESO_CLAVE: 'prueba', ADMIN_EMAILS: 'admin@anin.gob.pe', SESSION_SECRET: 'secreto-de-prueba', PORT: '0' });
+process.env.LECTOR_PROPIO = '1';      // v0.36.9: la batería prueba el lector propio encendido (en el servidor viene apagado); el interruptor se prueba aparte
 process.env.FORMA_PREINDICE = '0';   // el índice por adelantado se prueba aparte (adelantar-indice): que las sincronizaciones de la batería no lo lancen solas
 const { app } = require('../servidor');
 
@@ -2449,6 +2450,37 @@ const duerme = (ms) => new Promise(r => setTimeout(r, ms));
       ok(r.status === 403, 'v0.36.8: borrar desde «Uso del disco» es solo para administradores del CDE');
       const dj = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'modulos', 'disco.js'), 'utf8');
       ok(/data-sel=/.test(dj) && /id="dsTodo"/.test(dj) && /Borrar definitivamente…/.test(dj) && /name="dsModo" value="documentos"/.test(dj) && /\/api\/admin\/disco\/borrar/.test(dj), 'v0.36.8: en «Uso del disco» cada archivo que se puede borrar tiene su casilla, hay «Marcar todo lo que se ve» y «Borrar definitivamente…» con un diálogo que dice qué pasa con cada tipo');
+    }
+    console.log('28. v0.36.9 · Interruptor del lector propio (visor propio en pausa)');
+    {
+      const q = require('../lib/bd').q, IX = path.join(DATOS, 'indices'), LA = path.join(DATOS, 'lector-propio.json');
+      const subeB = (nombre, cuerpo) => fetch(B + '/api/proyectos/' + pn + '/subir?carpeta=' + encodeURIComponent(WN), { method: 'POST', headers: { cookie: galleta, 'x-nombre': encodeURIComponent(nombre) }, body: cuerpo }).then(async x => ({ status: x.status, j: await x.json() }));
+      const ifcE = fs.readFileSync(path.join(__dirname, 'muestras', 'ejemplo.ifc'));
+      r = await pide('/api/admin/lector-propio'); const al0 = r.j.encendido;
+      r = await pide('/api/admin/lector-propio', { method: 'PUT', json: { encendido: false } });
+      ok(al0 === true && r.status === 200 && r.j.encendido === false && JSON.parse(fs.readFileSync(LA, 'utf8')).encendido === false, 'v0.36.9: un administrador apaga el lector propio y queda guardado en el disco del CDE');
+      const u = await subeB('LECTOR-APAGADO-365.ifc', ifcE), vid = u.j.version_id || u.j.version; await duerme(2500);
+      const ix = q.uno('SELECT estado FROM indices_modelo WHERE version_id = ?', vid), archivosIx = fs.readdirSync(IX).filter(n => n.startsWith(vid + '.'));
+      const res = (q.uno('SELECT resumen FROM versiones WHERE id = ?', vid) || {}).resumen || '';
+      ok(u.status === 200 && !ix && archivosIx.length === 0 && res.length > 2, 'v0.36.9: con el lector apagado, un IFC subido se guarda, pero no se lee ni deja índice o geometría en el disco; su resumen se hace al subir ' + JSON.stringify({ ix, archivosIx, res: res.slice(0, 60) }));
+      r = await pide('/api/modelos/' + pn + '/' + vid + '/procesar', { method: 'POST' }); const rp = r;
+      r = await pide('/api/modelos/' + pn + '/' + vid + '/indice/inicio', { json: { modelos: ['x'] } });
+      ok(rp.status === 409 && rp.j.error === 'lector-apagado' && /visor propio está en pausa|lector propio del CDE está apagado/.test(rp.j.mensaje) && r.status === 409 && r.j.error === 'lector-apagado' && !q.uno('SELECT 1 FROM indices_modelo WHERE version_id = ?', vid), 'v0.36.9: «Procesar» y el índice que manda un complemento se rechazan con la explicación (no se guarda nada)');
+      r = await pide('/api/admin/disco'); ok(r.j.lectorPropio && r.j.lectorPropio.encendido === false, 'v0.36.9: «Uso del disco» muestra el estado del lector propio');
+      // sin archivo de ajuste y sin LECTOR_PROPIO: apagado (lo que pasa en el servidor)
+      const lp = process.env.LECTOR_PROPIO, guardado = fs.readFileSync(LA, 'utf8'); delete process.env.LECTOR_PROPIO; fs.unlinkSync(LA);
+      r = await pide('/api/admin/lector-propio'); const porOmision = r.j.encendido; process.env.LECTOR_PROPIO = lp; fs.writeFileSync(LA, guardado);
+      ok(porOmision === false, 'v0.36.9: si nadie lo encendió, el lector propio está apagado');
+      // encender: vuelve a leer lo que se sube
+      r = await pide('/api/admin/lector-propio', { method: 'PUT', json: { encendido: true } });
+      const u2 = await subeB('LECTOR-ENCENDIDO-365.ifc', ifcE), vid2 = u2.j.version_id || u2.j.version; await duerme(300);
+      const ix2 = q.uno('SELECT estado FROM indices_modelo WHERE version_id = ?', vid2);
+      ok(r.j.encendido === true && ix2 && ['en-cola', 'convirtiendo', 'armando', 'listo'].includes(ix2.estado), 'v0.36.9: al encenderlo, lo que se sube se vuelve a leer ' + JSON.stringify(ix2));
+      const gA = galleta; await entra('lector@anin.gob.pe'); r = await pide('/api/admin/lector-propio', { method: 'PUT', json: { encendido: false } }); galleta = gA;
+      ok(r.status === 403, 'v0.36.9: solo un administrador del CDE enciende o apaga el lector propio');
+      const dj = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'modulos', 'disco.js'), 'utf8');
+      ok(/id="dsLector"/.test(dj) && /\/api\/admin\/lector-propio/.test(dj) && /Lector propio de modelos \(visor del CDE\)/.test(dj), 'v0.36.9: el interruptor está en «Uso del disco del CDE», con confirmación');
+      for (let i = 0; i < 200 && ['en-cola', 'convirtiendo', 'armando'].includes((q.uno('SELECT estado FROM indices_modelo WHERE version_id = ?', vid2) || {}).estado); i++) await duerme(200);
     }
   } catch (e) { fallos++; console.log('  EXCEPCION ' + (e.stack || e)); }
   finally {
