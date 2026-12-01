@@ -279,3 +279,9 @@ body.vforma.sin-menu:not(.con-acople) .herramientas { left: 10px; }
 .la .tptabla tr.lasec.sel td { background: color-mix(in srgb, var(--er-or) 32%, var(--v-flota)); box-shadow: inset 6px 0 0 #f0b640; }
 .la .tptabla tr.lasem.lapas td { color: #fff; background: color-mix(in srgb, var(--anin) 70%, #5d6b7c); }   /* semanas ya pasadas: la misma banda, en un tono apagado */
 .la .tptabla tr.lasem.lapas.clic:hover td { background: color-mix(in srgb, var(--anin2) 70%, #5d6b7c); } .la .tptabla tr.lasem.lapas.sel td { background: var(--er-or); }
+/* v0.36.4 · Lookahead · Estructura: un campo con uno o más parámetros (el primero con valor manda) */
+.la .lacampo { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 30px; }
+.la .lachip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px 2px 8px; border-radius: 12px; background: color-mix(in srgb, var(--er-or) 14%, var(--v-flota)); border: 1px solid color-mix(in srgb, var(--er-or) 35%, transparent); font-size: 12px; max-width: 100%; }
+.la .lachip b { color: var(--er-or); font-size: 11px; }
+.la .lachip .lachipx { border: 0; background: transparent; color: var(--er-gr); padding: 0 5px; min-width: 0; height: 20px; line-height: 1; font-size: 14px; cursor: pointer; }
+.la .lachip .lachipx:hover { color: var(--aninr, #c8102e); }

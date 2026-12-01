@@ -96,7 +96,7 @@ export function monta(V) {
     let P; try { P = await parametros(); } catch (e) { alert(e.message); return; }
     const t = crudo && t0 ? t0 : t0 ? JSON.parse(JSON.stringify(t0)) : { id: '', nombre: '', nota: '', pestanas: [], grupos: [], cantidades: [] }; t.pestanas = pesDe(t);   /* crudo: se vuelve de una prueba con el borrador tal como quedó */
     const w = acopla('editor', t.id ? 'Editar tabla' : 'Nueva tabla de planificación', '<div class="tped"><div class="filab" style="margin:0 0 4px"><button id="teVolver" title="Vuelve a las tablas guardadas">← Tablas guardadas</button></div><label>Nombre de la tabla</label><input id="teNom" value="' + esc(t.nombre) + '" placeholder="Metrado por módulo y partida">' +
-      '<label>Pestañas por <span class="pista">(opcional, hasta 3 parámetros: cada uno es una fila de pestañas, p. ej. módulo y especialidad)</span></label><div id="tePes"></div><div class="filab"><button id="teMasP">+ Añadir parámetro de pestañas</button></div>' +
+      '<label>Pestañas por <span class="pista">(opcional, hasta 8 parámetros: cada uno es una fila de pestañas, p. ej. módulo, especialidad, partida…)</span></label><div id="tePes"></div><div class="filab"><button id="teMasP">+ Añadir parámetro de pestañas</button></div>' +
       '<label>Niveles de agrupación <span class="pista">(en orden: el primero es el más general)</span></label><div id="teGru"></div><div class="filab"><button id="teMasG">+ Añadir nivel</button></div>' +
       '<label>Columnas <span class="pista">(parámetros que no agrupan: los numéricos se suman —volumen, área, longitud…— y los de texto se muestran; el recuento de elementos sale siempre)</span></label><div id="teCan"></div><div class="filab"><button id="teMasC">+ Añadir columna</button></div>' +
       '<div class="filab" style="margin-top:12px"><button class="primario" id="teOk">Guardar tabla</button><button id="teProbar">Probar sin guardar</button><button id="teAuto" title="Sin elegir parámetros ni niveles: todos los elementos por categoría, familia y tipo, con las columnas automáticas">Tablas automáticas</button></div><div class="pista" id="teMsg" style="margin-top:6px"></div></div>');
@@ -115,7 +115,7 @@ export function monta(V) {
       w.querySelectorAll('[data-qc]').forEach(b => b.onclick = () => { t.cantidades.splice(+b.dataset.qc, 1); pinta(); });
       w.querySelectorAll('[data-et]').forEach(i => i.oninput = () => { t.cantidades[+i.dataset.et].etiqueta = i.value; });
     };
-    w.querySelector('#teMasP').onclick = (e) => { if (t.pestanas.length >= 3) return alert('Hasta 3 parámetros de pestañas.'); elige(e.currentTarget, (c) => { if (!t.pestanas.some(g => mismo(g, c))) t.pestanas.push(c); pinta(); }); };
+    w.querySelector('#teMasP').onclick = (e) => { if (t.pestanas.length >= 8) return alert('Hasta 8 parámetros de pestañas.'); elige(e.currentTarget, (c) => { if (!t.pestanas.some(g => mismo(g, c))) t.pestanas.push(c); pinta(); }); };
     w.querySelector('#teMasG').onclick = (e) => { if (t.grupos.length >= 8) return alert('Hasta 8 niveles.'); elige(e.currentTarget, (c) => { if (!t.grupos.some(g => mismo(g, c))) t.grupos.push(c); pinta(); }); };
     w.querySelector('#teMasC').onclick = (e) => { if (t.cantidades.length >= 12) return alert('Hasta 12 columnas.'); elige(e.currentTarget, (c) => { t.cantidades.push({ campo: c, etiqueta: corto(c) }); pinta(); }, true); };
     const lee = () => { t.nombre = w.querySelector('#teNom').value.trim(); if (!t.grupos.length) { w.querySelector('#teMsg').textContent = 'Añade al menos un nivel de agrupación.'; return false; } return true; };
@@ -155,7 +155,7 @@ export function monta(V) {
         d.querySelector('.lista').innerHTML = (act ? '<div class="o" data-quita="1">✕ Quitar el reparto por ' + esc(corto(act)) + '</div>' : '') + (L.map((x, i) => '<div class="o tpsec" data-i="' + i + '" title="' + esc(x.nombre) + '"><b>' + esc(x.nombre) + '</b><br><span class="pista">' + num(x.valores) + ' valor(es) · ' + num(x.elementos) + ' elementos' + (x.por === 'valor' ? ' · detectado por sus valores' : '') + (x.ejemplos.length ? ' · ' + esc(x.ejemplos.join(', ')) : '') + '</span></div>').join('') || '<div class="o pista">Este modelo no tiene parámetros cuyo nombre o cuyos valores digan sector, zona, bloque o ambiente.</div>');
         const reabre = (pes) => { cierra(); const t2 = Object.assign({}, t, { pestanas: pes }); if (o.borrador && !t.__auto) o.borrador.pestanas = pes.map(c => ({ tipo: c.tipo, nombre: c.nombre, dim: c.dim })); abre(t2, o); };
         d.querySelectorAll('[data-quita]').forEach(x => x.onclick = () => reabre(PES0.filter(c => !c.__sector)));
-        d.querySelectorAll('.tpsec').forEach(x => x.onclick = () => { const c = { tipo: 'param', nombre: L[+x.dataset.i].nombre, __sector: true }; reabre([c].concat(PES0.filter(g => !g.__sector && !mismo(g, c))).slice(0, 3)); });
+        d.querySelectorAll('.tpsec').forEach(x => x.onclick = () => { const c = { tipo: 'param', nombre: L[+x.dataset.i].nombre, __sector: true }; reabre([c].concat(PES0.filter(g => !g.__sector && !mismo(g, c))).slice(0, 8)); });
       };
     }
     /* v0.34.3 · «+ Columna o nivel»: añade un parámetro a la tabla abierta, como nivel de agrupación o como una columna más, y la vuelve a calcular */
@@ -203,17 +203,19 @@ export function monta(V) {
     // cada parámetro de pestañas es una fila; los valores de una fila dependen de lo elegido en las anteriores. TODOS = sin elegir en esa fila.
     const TODOS = '\u0002todos', S = { pes: new Array(nP).fill(TODOS), abiertos: new Set(), q: '', sel: null, ids: false, selE: 0, mod: '', cat: '', fam: '' }, EC = new Map(), TANDA = 500;   /* EC: los elementos ya pedidos de cada fila del último nivel */
     const pasa = (h, hasta) => { for (let j = 0; j < hasta; j++) if (S.pes[j] !== TODOS && h.k[j] !== S.pes[j]) return false; return true; };
-    const valoresFila = (j) => [...new Set(R.hojas.filter(h => pasa(h, j)).map(h => h.k[j]))].sort(ordenTxt);
+    const pasaF = (h) => (!S.mod || (h.m || '') === S.mod) && (!S.cat || (h.c || '') === S.cat) && (!S.fam || (h.f || '') === S.fam);   /* v0.34.3: filtros por categoría y por familia (cada hoja es de una sola) */
+    /* v0.36.4 · los valores (y sus cuentas) de cada fila de pestañas siguen a los filtros de Modelo, Categoría y Familia y a lo excluido: antes listaban siempre todo el modelo */
+    const valoresFila = (j) => [...new Set(R.hojas.filter(h => pasaPes(h, j)).map(h => h.k[j]))].sort(ordenTxt);
     const MUCHAS = 14;   /* con más valores que estos, la fila de pestañas es una lista desplegable (un parámetro como la partida trae cientos) */
-    if (conP) { const v0 = valoresFila(0); if (v0.length <= MUCHAS) S.pes[0] = v0.find(x => x) != null ? v0.find(x => x) : v0[0]; }
     // el árbol de una pestaña: nodos { k: etiqueta, ruta, n, q[], es[], hijos: Map }
     /* v0.34.2 · lo que se escribe en «Buscar» filtra también las sumas y los totales: solo cuentan las hojas con ese texto en alguno de sus niveles */
-    const pasaF = (h) => (!S.mod || (h.m || '') === S.mod) && (!S.cat || (h.c || '') === S.cat) && (!S.fam || (h.f || '') === S.fam);   /* v0.34.3: filtros por categoría y por familia (cada hoja es de una sola) */
     const QT = Array.isArray(R.qTexto) ? R.qTexto : [];
     const pasaQ = (ks) => { const q = S.q.trim().toLowerCase(); return !q || ks.some(k => String(k).toLowerCase().includes(q)); };
     /* v0.34.7 · EXCLUIR: lo que el usuario saca de la tabla. Una fila se excluye por su ruta de niveles (vale en todas las pestañas: excluir «Ejes» los quita de
        todos los bloques); un elemento, por su id (a su hoja se le restan ese elemento y sus medidas). No se recalcula nada en el servidor. */
     const reglasK = () => t.excluye.filter(r => r.ks), excluida = (ks, h) => { for (const r of t.excluye) { if (r.ks) { if (r.ks.length <= ks.length && r.ks.every((k, i) => k === ks[i])) return true; } else if (r.cat != null) { if ((h.c || '') === r.cat) return true; } else if (r.fam != null) { if ((h.f || '') === r.fam) return true; } } return false; };
+    const pasaPes = (h, j) => pasaF(h) && pasa(h, j) && !(t.excluye.length && excluida(h.k.slice(nP), h));
+    if (conP) { const v0 = valoresFila(0); if (v0.length <= MUCHAS) S.pes[0] = v0.find(x => x) != null ? v0.find(x => x) : v0[0]; }
     let quitaDe = null, pintaFil0 = () => {};   /* hoja -> [filas de elementos excluidos]; se arma cuando cambia lo excluido */
     const armaQuita = () => { quitaDe = new Map(); const es = t.excluye.filter(r => r.e); if (!es.length) return; const porE = new Map(es.map(r => [r.e, r])); for (const h of R.hojas) for (const e of h.es) { const r = porE.get(e); if (r) { if (!quitaDe.has(h)) quitaDe.set(h, []); quitaDe.get(h).push(r); } } };
     const efectiva = (h) => { if (!quitaDe) armaQuita(); const rs = quitaDe.get(h); if (!rs) return h; const fuera = new Set(rs.map(r => r.e)), a = h.a.slice(), an = h.an.slice(), q = h.q.slice();
@@ -267,7 +269,7 @@ export function monta(V) {
       w.querySelector('#tvTabla').innerHTML = '<tr><th>Nivel de la tabla</th><th>Modelo</th><th>' + esc(t.grupos.map(corto).join(' › ')) + '</th><th>ID del elemento</th><th>Familia</th><th>Tipo</th><th>Elementos</th>' + AU.cols.map((c, j) => '<th' + (AU.hay[j] ? '' : ' title="Este modelo no tiene un parámetro con ese nombre"') + '>' + esc(titAuto(j)) + '</th>').join('') + t.cantidades.map((c, j) => '<th title="' + esc(nombreCampo(c.campo)) + (QT[j] ? ' · columna de texto: no se suma' : '') + '">' + esc(c.etiqueta || corto(c.campo)) + ' <span class="tpquita" data-qcol="' + j + '" title="Quitar esta columna de la tabla">✕</span></th><th>Unidad</th>').join('') + '</tr>' + filas +
         '<tr class="tptotal clic' + (S.sel === TOTAL ? ' sel' : '') + '" data-total="1" title="Clic: aísla en el modelo todo lo que suma este total"><td></td><td></td><td>Total' + (conP && etPes() ? ' · ' + esc(etPes()) : '') + ([S.mod, S.cat, S.fam, S.q.trim()].filter(Boolean).length ? ' · filtrado por ' + esc([S.mod, S.cat, S.fam, S.q.trim()].filter(Boolean).map(x => '«' + x + '»').join(' + ')) : '') + '</td><td></td><td></td><td></td><td class="num">' + num(A.n) + '</td>' + celAuto(A) + celQ(A) + '</tr>';
       let hp = ''; const filasPes = [];
-      const cuenta = (j) => { const m = new Map(); for (const h of R.hojas) if (pasa(h, j)) m.set(h.k[j], (m.get(h.k[j]) || 0) + h.n); return m; };
+      const cuenta = (j) => { const m = new Map(); for (const h of R.hojas) if (pasaPes(h, j)) m.set(h.k[j], (m.get(h.k[j]) || 0) + h.n); return m; };
       for (let j = 0; j < nP; j++) {
         const vs = valoresFila(j); if (S.pes[j] !== TODOS && !vs.includes(S.pes[j])) S.pes[j] = TODOS; filasPes.push(vs);
         const rot = '<span class="pista tppest" title="' + esc(nombreCampo(PES[j])) + '">' + esc(corto(PES[j])) + '</span>';
@@ -354,7 +356,7 @@ export function monta(V) {
         lista(); };
       pintaExc(); }
     { const selM = w.querySelector('#tvMod'), selC = w.querySelector('#tvCat'), selF = w.querySelector('#tvFam'), cuenta = (campo, solo) => { const m = new Map(); for (const h of R.hojas) { if (campo !== 'm' && S.mod && (h.m || '') !== S.mod) continue; if (solo && (h.c || '') !== S.cat) continue; if (t.excluye.length && excluida(h.k.slice(nP), h)) continue; const k = h[campo] || ''; m.set(k, (m.get(k) || 0) + h.n); } return [...m.entries()].sort((a, b) => ordenTxt(a[0], b[0])); };
-      const llena = (sel, lista, val, todas) => { sel.innerHTML = '<option value="">' + todas + ' (' + num(lista.length) + ')</option>' + lista.map(([k, n]) => '<option value="' + esc(k || '\u0005') + '"' + (k === val && val ? ' selected' : '') + '>' + esc(k || '(sin valor)') + ' · ' + num(n) + '</option>').join(''); sel.disabled = false; };
+      const llena = (sel, lista, val, todas) => { if (val && !lista.some(x => x[0] === val)) lista = lista.concat([[val, 0]]);   /* lo elegido sigue a la vista aunque ya no quede nada */ sel.innerHTML = '<option value="">' + todas + ' (' + num(lista.length) + ')</option>' + lista.map(([k, n]) => '<option value="' + esc(k || '\u0005') + '"' + (k === val && val ? ' selected' : '') + '>' + esc(k || '(sin valor)') + ' · ' + num(n) + '</option>').join(''); sel.disabled = false; };
       pintaFil0 = () => pintaFil(); const pintaFil = () => { llena(selM, cuenta('m', false), S.mod, 'Todos'); llena(selC, cuenta('c', false), S.cat, 'Todas'); llena(selF, cuenta('f', !!S.cat), S.fam, 'Todas'); };
       selM.onchange = () => { S.mod = selM.value === '\u0005' ? '' : selM.value; S.cat = ''; S.fam = ''; S.sel = null; pintaFil(); A = arbolDe(); pinta(); };
       selC.onchange = () => { S.cat = selC.value === '\u0005' ? '' : selC.value; S.fam = ''; S.sel = null; pintaFil(); A = arbolDe(); pinta(); };

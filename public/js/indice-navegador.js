@@ -52,8 +52,17 @@
     const total = orden.length; corta();
     // 2) las categorías declaradas, de una muestra de hojas y sus padres (como el camino de la API del extractor)
     const R = new X.Resumen(cl, ix, o.formato || '');
-    /* [clave, texto, grupo, nombre, al índice]: clasifican también la pestaña interna __category__ y los atributos ocultos (como leeBaseSdb); al índice van solo los visibles */
-    const pares = (r) => { const out = []; for (const p of (r.propiedades || [])) { const g = String(p.g || ''), n = String(p.n || ''); if (!n) continue; const interna = RX_INTERNA.test(g); if (interna && !RX_CATEGORIA.test(g)) continue; const t = comoTexto(p.v); if (t === '') continue; out.push([g + ' / ' + n, t, g, n, !interna && !p.oculto, esReal(p.v, p.tipo) ? p.v : null]); } return out; };
+    /* [clave, texto, grupo, nombre, al índice, real, propia]: clasifican también la pestaña interna __category__ y los atributos ocultos (como leeBaseSdb); al índice van
+       solo los visibles. v0.36.4 · En un RVT el visualizador entrega cada ejemplar con los parámetros de su TIPO mezclados (lo dice el visor, lod.js v1.307); el servidor
+       guarda en el índice solo los PROPIOS de cada objeto (los del tipo quedan en el objeto de tipo). Aquí igual: lo que el ejemplar trae idéntico a su tipo (mismo grupo,
+       nombre y valor) no es propio: clasifica (como el servidor usa el tipo cuando el ejemplar no tiene el dato) pero no va al índice ni cuenta como «tiene propiedades». */
+    const propiasDe = new Map();   // id del objeto de tipo -> Set('grupo\0nombre\0valor') de sus propiedades
+    const pares = (r) => { const out = [], deTipo = r.tipo ? propiasDe.get(r.tipo) : null; for (const p of (r.propiedades || [])) { const g = String(p.g || ''), n = String(p.n || ''); if (!n) continue; const interna = RX_INTERNA.test(g); if (interna && !RX_CATEGORIA.test(g)) continue; const t = comoTexto(p.v);
+        if (t === '') { if (!interna && !p.oculto) vacios.add(g + '\u0000' + n); continue; }   // el parámetro existe aunque esté vacío: el servidor también lo lista (sin valores)
+        const propia = !(deTipo && deTipo.has(g + '\u0000' + n + '\u0000' + t)); out.push([g + ' / ' + n, t, g, n, !interna && !p.oculto && propia, esReal(p.v, p.tipo) ? p.v : null]); } return out; };
+    const vacios = new Set();
+    /* las propiedades de los objetos de tipo de un lote que aún no se conocen (los tipos son pocos: se piden una vez) */
+    const conoceTipos = async (res) => { const faltan = [...new Set(res.map(r => r.tipo).filter(t => t > 0 && !propiasDe.has(t)))]; for (let i = 0; i < faltan.length; i += LOTE) for (const r of await o.props(faltan.slice(i, i + LOTE))) { const set = new Set(); for (const p of (r.propiedades || [])) { const t = comoTexto(p.v); if (t !== '') set.add(String(p.g || '') + '\u0000' + String(p.n || '') + '\u0000' + t); } propiasDe.set(Number(r.id), set); } for (const t of faltan) if (!propiasDe.has(t)) propiasDe.set(t, new Set()); };
     { const hojas = ix.hojas(), paso = Math.max(1, Math.ceil(hojas.length / 300)), muestra = new Set();
       for (let i = 0; i < hojas.length; i += paso) { muestra.add(hojas[i]); const pa = padre[hojas[i]]; if (pa) muestra.add(pa); }
       const decl = new Set(), lista = [...muestra];
@@ -73,7 +82,7 @@
     const t0 = Date.now(); let leidos = 0;
     for (let k = 0; k < total; k += LOTE) {
       const ids = Array.from(orden.subarray(k, Math.min(total, k + LOTE)));
-      const res = await o.props(ids); corta();
+      const res = await o.props(ids); corta(); await conoceTipos(res);
       res.sort((a, b) => (prof[a.id] || 0) - (prof[b.id] || 0));
       for (const r of res) {
         const e = Number(r.id); if (!(e > 0 && e < N)) continue;
@@ -91,6 +100,7 @@
       avance('Tu navegador arma el índice: ' + leidos.toLocaleString('es-PE') + ' de ' + total.toLocaleString('es-PE') + ' objetos' + (falta >= 1 ? ' (faltan ~' + falta + ' min)' : ''), leidos / Math.max(1, total));
       await espera();
     }
+    for (const k of vacios) { const i = k.indexOf('\u0000'); idA(k.slice(0, i), k.slice(i + 1)); }   // los parámetros que solo aparecieron vacíos: listados, sin valores (como el servidor)
     await vuelcaElem(); await vuelcaPares();
     return { objetos: R.objetos, elementos: R.elementos, partes: R.partes, nodos: total, pares: totalPares, parametros: attrs.size, valores: vals.size, capasNiveles: R.off };
   }

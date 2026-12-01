@@ -157,7 +157,10 @@
       props: (ids) => new Promise((ok, mal) => {
         const vids = []; for (const o of ids) { const d = aV(o); if (d > 0) vids.push(d); }
         if (!vids.length) return ok([]);
-        modelo.getBulkProperties2(vids, { needsExternalId: false }, (res) => ok((res || []).map((x) => ({ id: aI(x.dbId), nombre: x.name || '', propiedades: (x.properties || []).map((p) => ({ g: p.displayCategory || '', n: p.displayName || p.attributeName || '', v: p.displayValue, tipo: p.type, oculto: !!p.hidden })) }))),
+        modelo.getBulkProperties2(vids, { needsExternalId: false, ignoreHidden: false }, (res) => ok((res || []).map((x) => {
+          /* v0.36.4 · en un RVT el ejemplar viene con los parámetros de su tipo mezclados; su objeto de tipo se lee por «instanceof_objid» (como el visor, lod.js) */
+          let tipo = 0; const ps = []; for (const p of (x.properties || [])) { if (p && (p.attributeName === 'instanceof_objid' || p.displayName === 'instanceof_objid')) { const d = Number(p.displayValue); if (d > 0) tipo = aI(d); continue; } ps.push({ g: p.displayCategory || '', n: p.displayName || p.attributeName || '', v: p.displayValue, tipo: p.type, oculto: !!p.hidden }); }
+          return { id: aI(x.dbId), nombre: x.name || '', tipo: tipo > 0 ? tipo : 0, propiedades: ps }; })),
           (e) => mal(new Error('El visor de Autodesk no entregó las propiedades del modelo' + (e && e.message ? ': ' + e.message : '') + '.')));
       }),
       envia: (t) => subeTrozo(t), avance: (texto, f) => paso('indice', 'va', texto + (memoria() ? ' · memoria del navegador ' + memoria() : ''), f), corta,

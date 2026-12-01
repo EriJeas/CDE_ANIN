@@ -46,7 +46,7 @@ export function monta(V) {
   async function cargaCfg() { const d = await api('/api/proyectos/' + PID + '/lookahead', { fresco: true }); L.cfg = d.config || cfg0(); L.puede = !!d.puedeGuardar; L.quien = d.quien || ''; }
   async function guardaCfg() { const d = await api('/api/proyectos/' + PID + '/lookahead', { method: 'PUT', json: { config: L.cfg } }); L.cfg = d.config; L.sucio = false; }
   /** Propone qué parámetro es cada cosa por su nombre (el usuario lo confirma o lo cambia). */
-  async function sugiere() { let P = []; try { P = await V.tablas.parametros(); } catch (e) { return 0; } let n = 0; const usados = new Set(Object.values(L.cfg.campos).map(c => c.nombre));
+  async function sugiere() { let P = []; try { P = await V.tablas.parametros(); } catch (e) { return 0; } let n = 0; const usados = new Set(Object.values(L.cfg.campos).flatMap(c => nombresDe(c).length ? nombresDe(c) : [c.nombre]));
     for (const k of ['inicioReal', 'finReal', 'inicio', 'fin', 'sector', 'codigo', 'descripcion']) { if (L.cfg.campos[k]) continue; const cand = P.filter(x => !usados.has(x.nombre) && PISTA[k].test(x.nombre.replace(/\s*\[[^\]]*\]\s*$/, '').replace(/^.*\/\s*/, ''))), p = cand.find(x => !partes(x.nombre).num) || cand[0];   /* de varios numerados, el que no lleva número */ if (p) { L.cfg.campos[k] = { tipo: 'param', nombre: p.nombre }; usados.add(p.nombre); n++; } }
     try { recetas(P); } catch (e) {} return n; }
   const listo = () => !!(L.cfg && L.cfg.campos.codigo && L.cfg.campos.inicio && L.cfg.campos.fin);
@@ -59,14 +59,21 @@ export function monta(V) {
   const partes = (nombre) => { let n = String(nombre || ''), pre = '', post = ''; const i = n.lastIndexOf(' / '); if (i >= 0) { pre = n.slice(0, i + 3); n = n.slice(i + 3); } const m = /\s*\[[^\]]*\]\s*$/.exec(n); if (m) { post = m[0]; n = n.slice(0, m.index); }
     const k = /^(.*?\D)[\s_.\-]*\(?0*(\d{1,2})\)?$/.exec(n); return k ? { pre, post, base: k[1].replace(/[\s_.\-(]+$/, ''), num: +k[2] } : { pre, post, base: n, num: 0 }; };
   /** Las series de un parámetro: [{ serie, nombre }] con el propio (serie 1 si no lleva número) y sus hermanos numerados. */
-  const series = (P, c) => { if (!c || c.tipo !== 'param') return []; const yo = partes(c.nombre), out = new Map();
+  const series1 = (P, nombre0) => { const yo = partes(nombre0), out = new Map();
     for (const p of P) { const x = partes(p.nombre); if (x.pre === yo.pre && x.post === yo.post && x.base.toLowerCase() === yo.base.toLowerCase()) { const s = x.num || 1; if (!out.has(s) || !x.num) out.set(s, p.nombre); } }
-    if (!out.size) out.set(yo.num || 1, c.nombre); return [...out.entries()].sort((a, b) => a[0] - b[0]).map(([serie, nombre]) => ({ serie, nombre })); };
+    if (!out.size) out.set(yo.num || 1, nombre0); return out; };
+  /* v0.36.4 · un campo puede llevar VARIOS parámetros (nombres): por elemento vale el primero que tenga valor. Cada serie junta, en el mismo orden,
+     el numerado de cada parámetro elegido: [{ serie, nombre, nombres }]. */
+  const nombresDe = (c) => (!c || c.tipo !== 'param') ? [] : (c.nombres && c.nombres.length ? c.nombres : [c.nombre]);
+  const series = (P, c) => { const ns = nombresDe(c); if (!ns.length) return []; const por = new Map();
+    for (const n0 of ns) for (const [serie, nombre] of series1(P, n0)) { let l = por.get(serie); if (!l) { l = []; por.set(serie, l); } if (!l.includes(nombre)) l.push(nombre); }
+    return [...por.entries()].sort((a, b) => a[0] - b[0]).map(([serie, l]) => ({ serie, nombre: l[0], nombres: l })); };
+  const campoDe = (v) => (v.nombres && v.nombres.length > 1 ? { tipo: 'param', nombre: v.nombres[0], nombres: v.nombres } : { tipo: 'param', nombre: v.nombre });
   /** Las recetas a calcular: una por serie de fechas (una sola si no hay numerados o si se desactiva juntarlos). */
   function recetas(P) { const C = L.cfg.campos, junta = L.cfg.numerados !== false, S = {}; for (const k of ORDEN) S[k] = junta ? series(P, C[k]) : [];
     const nums = junta ? [...new Set(S.inicio.map(x => x.serie).filter(n => S.fin.some(y => y.serie === n)))].sort((a, b) => a - b) : [];
     L.series = S; if (nums.length < 2) return [{ serie: 0, campos: Object.fromEntries(ORDEN.filter(k => C[k]).map(k => [k, C[k]])) }];
-    return nums.map(n => { const campos = {}; for (const k of ORDEN) { if (!C[k]) continue; const v = S[k].find(x => x.serie === n); if (v) campos[k] = { tipo: 'param', nombre: v.nombre }; else if (['codigo', 'descripcion', 'sector'].includes(k)) campos[k] = C[k]; }   /* sin su numerado, vale el parámetro elegido */ return { serie: n, campos }; }).filter(r => r.campos.codigo && r.campos.inicio && r.campos.fin); }
+    return nums.map(n => { const campos = {}; for (const k of ORDEN) { if (!C[k]) continue; const v = S[k].find(x => x.serie === n); if (v) campos[k] = campoDe(v); else if (['codigo', 'descripcion', 'sector'].includes(k)) campos[k] = C[k]; }   /* sin su numerado, vale el parámetro elegido */ return { serie: n, campos }; }).filter(r => r.campos.codigo && r.campos.inicio && r.campos.fin); }
   async function pide(campos, avisa, rot) { const orden = ORDEN.filter(k => campos[k]), pos = Object.fromEntries(orden.map((k, i) => [k, i]));
     let R = await api(base(), { json: { pestanas: [], grupos: orden.map(k => campos[k]), cantidades: [], porPasos: true } }); const trabajo = R && R.trabajo, t0 = Date.now(); let fallos = 0;
     while (trabajo && vivo()) { await new Promise(r => setTimeout(r, 1000)); let e; try { e = await api(base() + '/' + trabajo, { fresco: true }); fallos = 0; } catch (x) { if (x && x.status && ![502, 503, 504].includes(x.status)) throw x; if (++fallos > 20) throw x; continue; } if (e && e.hojas) { R = e; break; } if (avisa) avisa(rot + (e.fase || 'Calculando sobre el modelo…') + ' · ' + Math.round((Date.now() - t0) / 1000) + ' s'); }
@@ -306,7 +313,15 @@ export function monta(V) {
 
   function vEstructura() { const C = L.cfg.campos;
     let h = '<p class="pista">Indica una vez qué parámetro del modelo es cada cosa; queda guardado en el proyecto. La partida y las dos fechas de línea base son obligatorias.</p><div class="lacampos">' +
-      ORDEN.map(k => '<div class="tpfila"><span class="pista" style="min-width:170px">' + ROT[k] + (['codigo', 'inicio', 'fin'].includes(k) ? ' *' : '') + '</span><span class="tpcampo" title="' + esc(C[k] ? (C[k].nombre || corto(C[k])) : '') + '">' + (C[k] ? esc(C[k].tipo === 'dim' ? '● ' + corto(C[k]) : C[k].nombre) + ((L.series && (L.series[k] || []).length > 1 && L.cfg.numerados !== false) ? ' <span class="lanum" title="' + esc(L.series[k].map(x => x.nombre).join('\n')) + '">+ ' + (L.series[k].length - 1) + ' numerado(s)</span>' : '') : '<span class="pista">sin elegir</span>') + '</span><button data-elige="' + k + '">Elegir</button><button data-quita="' + k + '" title="Quitar"' + (C[k] ? '' : ' disabled') + '>✕</button></div>').join('') + '</div>' +
+      ORDEN.map(k => { const c = C[k], ns = nombresDe(c), varios = ns.length > 1;
+        const dentro = !c ? '<span class="pista">sin elegir</span>' : c.tipo === 'dim' ? esc('● ' + corto(c)) :
+          ns.map((n, i) => '<span class="lachip" title="' + esc(n) + (varios ? '\n' + (i + 1) + 'º: si el elemento no tiene ' + (i ? 'los anteriores' : 'este') + ', vale el siguiente' : '') + '">' + (varios ? '<b>' + (i + 1) + 'º</b> ' : '') + esc(n) + (varios ? '<button class="lachipx" data-quita1="' + k + '" data-n="' + esc(n) + '" title="Quitar este parámetro">×</button>' : '') + '</span>').join('');
+        const nums = (L.series && (L.series[k] || []).length > 1 && L.cfg.numerados !== false) ? ' <span class="lanum" title="' + esc(L.series[k].map(x => x.serie + ': ' + x.nombres.join(' + ')).join('\n')) + '">+ ' + (L.series[k].length - 1) + ' numerado(s)</span>' : '';
+        return '<div class="tpfila"><span class="pista" style="min-width:170px">' + ROT[k] + (['codigo', 'inicio', 'fin'].includes(k) ? ' *' : '') + '</span><span class="tpcampo lacampo">' + dentro + nums + '</span>' +
+          '<button data-elige="' + k + '" title="' + (c ? 'Cambia el parámetro elegido por otro' : 'Elige el parámetro del modelo') + '">Elegir</button>' +
+          (c && c.tipo === 'param' ? '<button data-anade="' + k + '" title="Añade otro parámetro al mismo campo (por ejemplo, el de tipo): por elemento vale el primero que tenga valor, en este orden">＋ Otro</button>' : '') +
+          '<button data-quita="' + k + '" title="Quitar"' + (c ? '' : ' disabled') + '>✕</button></div>'; }).join('') + '</div>' +
+      '<p class="pista" style="margin:4px 0 0">Cada campo puede llevar uno o más parámetros con «＋ Otro» (por ejemplo, «CGM_Código de Partida» de ejemplar y el de tipo): por elemento se toma el primero que tenga valor, en el orden en que aparecen.</p>' +
       '<label class="pista" style="display:block;margin:6px 0"><input type="checkbox" id="laNum"' + (L.cfg.numerados !== false ? ' checked' : '') + '> Juntar los parámetros que solo cambian en el número final (02, 03, 04…): cada número es una serie de fechas del mismo elemento' + (L.nSeries > 1 ? ' · <b>' + L.nSeries + ' series</b> en este modelo' : '') + '</label>' +
       '<div class="filab" style="margin:8px 0"><button class="primario" id="laCalc">' + (L.cargado ? 'Volver a calcular' : 'Calcular') + '</button>' + (L.puede ? '<button id="laGuarda">Guardar en el proyecto</button>' : '') + '<button id="laSug" title="Propone los parámetros por su nombre">Proponer por el nombre</button><span class="pista" id="laMsg"></span></div>';
     if (!L.cargado) return h;
@@ -477,6 +492,12 @@ export function monta(V) {
     { const br = w.querySelector('#laReIdx'); if (br) br.onclick = () => { br.disabled = true; br.textContent = 'Leyendo el índice…'; V.rehaceIndice().catch(e => { br.disabled = false; br.textContent = 'Volver a leer el índice'; const p = document.createElement('p'); p.className = 'tpaviso'; p.textContent = 'No se pudo volver a leer el índice: ' + (e.message || e); br.parentNode.after(p); }); }; }
     w.querySelectorAll('[data-mod]').forEach(c => c.onchange = () => { const s = new Set(L.cfg.sinModelos || []); if (c.checked) s.delete(c.dataset.mod); else s.add(c.dataset.mod); L.cfg.sinModelos = [...s]; agrupa(); colorea(); if (L.puede) guardaCfg().catch(() => {}); });
     w.querySelectorAll('[data-elige]').forEach(b => b.onclick = async () => { const k = b.dataset.elige; let P; try { P = await V.tablas.parametros(); } catch (e) { return alert(e.message); } V.tablas.eligeParam(P, b, (c) => { L.cfg.campos[k] = c; L.cargado = false; try { recetas(P); } catch (e) {} pinta(); }, !['codigo', 'descripcion', 'sector'].includes(k)); });
+    /* v0.36.4 · ＋ Otro: el mismo campo con un parámetro más (el primero con valor manda); × quita uno; ✕ quita todos */
+    w.querySelectorAll('[data-anade]').forEach(b => b.onclick = async () => { const k = b.dataset.anade; let P; try { P = await V.tablas.parametros(); } catch (e) { return alert(e.message); }
+      V.tablas.eligeParam(P, b, (c) => { const ya = nombresDe(L.cfg.campos[k]); if (!c || c.tipo !== 'param') L.cfg.campos[k] = c; else if (!ya.includes(c.nombre)) { const ns = ya.concat([c.nombre]).slice(0, 6); L.cfg.campos[k] = { tipo: 'param', nombre: ns[0], nombres: ns }; }
+        L.cargado = false; try { recetas(P); } catch (e) {} pinta(); }, true); });   // al añadir, solo parámetros (una dimensión no se puede juntar)
+    w.querySelectorAll('[data-quita1]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); const k = b.dataset.quita1, ns = nombresDe(L.cfg.campos[k]).filter(n => n !== b.dataset.n);
+      L.cfg.campos[k] = ns.length > 1 ? { tipo: 'param', nombre: ns[0], nombres: ns } : ns.length ? { tipo: 'param', nombre: ns[0] } : undefined; if (!L.cfg.campos[k]) delete L.cfg.campos[k]; L.cargado = false; pinta(); });
     w.querySelectorAll('[data-quita]').forEach(b => b.onclick = () => { delete L.cfg.campos[b.dataset.quita]; L.cargado = false; pinta(); });
     const msg = (t) => { const m = w.querySelector('#laMsg'); if (m) m.textContent = t; };
     const bC = w.querySelector('#laCalc'); if (bC) bC.onclick = () => corre(msg);
