@@ -719,4 +719,8 @@ html .opg .opgantt.lk .opgr { background-color: #8a99a8; } html .opg .opgantt.lk
 .dsgrid tr.sel td { background: var(--azul2, rgba(46, 125, 154, .15)); font-weight: 600; }
 @media (max-width: 760px) { .dsgrid { grid-template-columns: 1fr; } }
 .dsbloque td, .dslista td { white-space: normal; } .dsbloque td.num, .dslista td.num, .dsbloque th.num, .dslista th.num { white-space: nowrap; } .dsbloque table, .dslista table { table-layout: auto; width: 100%; }
-.dslista td:first-child { min-width: 220px; max-width: 420px; word-break: break-word; }
+.dslista td:nth-child(2) { min-width: 220px; max-width: 420px; word-break: break-word; } .dslista th.chk, .dslista td.chk { width: 34px; min-width: 34px; padding-right: 0; }
+/* v0.36.8 · borrar desde «Uso del disco» */
+.dsacc { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; } .dsacc label { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.dslista tr.dsmarca td { background: rgba(192, 57, 43, .10); }
+.dsopc { border: 1px solid var(--borde); border-radius: 6px; padding: 8px 10px; margin: 8px 0; } .dsopc label { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; font-weight: normal; } .dsopc input { margin-top: 3px; }

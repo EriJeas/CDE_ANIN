@@ -2403,7 +2403,52 @@ const duerme = (ms) => new Promise(r => setTimeout(r, ms));
       const gA = galleta; await entra('lector@anin.gob.pe'); r = await pide('/api/admin/disco'); const r403 = r.status; r = await pide('/api/admin/disco/huerfanos', { json: {} }); const r403b = r.status; galleta = gA;
       ok(r403 === 403 && r403b === 403, 'v0.36.7: el uso del disco y sus limpiezas son solo para administradores del CDE');
       const ih = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), cu = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'modulos', 'cuentas.js'), 'utf8'), fcj = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'modulos', 'forma-conector.js'), 'utf8'), dj = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'modulos', 'disco.js'), 'utf8');
-      ok(/js\/modulos\/disco\.js\?v=367/.test(ih) && /Uso del disco del CDE/.test(cu) && /fcDiscoVer/.test(fcj) && /data-tipo/.test(dj) && /data-pid/.test(dj) && /data-est/.test(dj) && /N\.ventana\('Uso del disco del CDE'/.test(dj), 'v0.36.7: «Uso del disco del CDE» se abre desde el menú del usuario (administradores) y desde la pestaña Autodesk Forma; sus cuadros filtran con clic');
+      ok(/js\/modulos\/disco\.js\?v=36[7-9]/.test(ih) && /Uso del disco del CDE/.test(cu) && /fcDiscoVer/.test(fcj) && /data-tipo/.test(dj) && /data-pid/.test(dj) && /data-est/.test(dj) && /N\.ventana\('Uso del disco del CDE'/.test(dj), 'v0.36.7: «Uso del disco del CDE» se abre desde el menú del usuario (administradores) y desde la pestaña Autodesk Forma; sus cuadros filtran con clic');
+    }
+    console.log('27. v0.36.8 · Borrar definitivamente desde «Uso del disco»: versiones, documentos completos e índices');
+    {
+      const q = require('../lib/bd').q, CTX = require('../servidor').ctx, ARQ = CTX.almacen, IX = path.join(DATOS, 'indices');
+      const subeB = (nombre, cuerpo) => fetch(B + '/api/proyectos/' + pn + '/subir?carpeta=' + encodeURIComponent(WN), { method: 'POST', headers: { cookie: galleta, 'x-nombre': encodeURIComponent(nombre) }, body: cuerpo }).then(async x => ({ status: x.status, j: await x.json() }));
+      const rnd = (kb) => require('crypto').randomBytes(kb * 1024), vDe = (x) => q.uno('SELECT v.*, c.version_actual FROM versiones v JOIN contenedores c ON c.id = v.contenedor_id WHERE v.id = ?', x.j.version_id || x.j.version);
+      const ruta = (v) => 'archivos/' + v.ruta_almacen, borra = (rutas, modo) => pide('/api/admin/disco/borrar', { json: { rutas, modo } });
+      // una versión que no es la vigente
+      const a1 = vDe(await subeB('BORRA-A.bin', rnd(300))), a2 = vDe(await subeB('BORRA-A.bin', rnd(300)));
+      r = await borra([ruta(a1)], 'versiones'); let cA = q.uno('SELECT version_actual FROM contenedores WHERE id = ?', a1.contenedor_id);
+      ok(r.status === 200 && r.j.versiones === 1 && !q.uno('SELECT 1 FROM versiones WHERE id = ?', a1.id) && !fs.existsSync(ARQ.rutaAbsoluta(a1.ruta_almacen)) && cA.version_actual === 2 && fs.existsSync(ARQ.rutaAbsoluta(a2.ruta_almacen)), 'v0.36.8: se borra definitivamente una versión marcada (archivo y registro); el documento sigue con la otra ' + JSON.stringify(r.j));
+      // la vigente de un documento con dos versiones: queda vigente la anterior
+      const b1 = vDe(await subeB('BORRA-B.bin', rnd(200))), b2 = vDe(await subeB('BORRA-B.bin', rnd(200)));
+      r = await borra([ruta(b2)], 'versiones'); const cB = q.uno('SELECT version_actual FROM contenedores WHERE id = ?', b1.contenedor_id);
+      ok(r.j.versiones === 1 && cB && cB.version_actual === 1 && !q.uno('SELECT 1 FROM versiones WHERE id = ?', b2.id), 'v0.36.8: si se borra la versión vigente, queda vigente la anterior');
+      // la única versión: se borra el documento completo (y su registro en los enlaces de Forma)
+      const c1 = vDe(await subeB('BORRA-C.bin', rnd(200)));
+      q.corre("INSERT INTO forma_items (enlace_id, proyecto_id, item, version, n_forma, nombre, estado, fecha, contenedor_id, n_cde) VALUES ('eprueba', ?, 'urn:i:x', 'urn:v:x?version=1', 1, 'BORRA-C.bin', 'traido', ?, ?, 1)", pn, new Date().toISOString(), c1.contenedor_id);
+      r = await borra([ruta(c1)], 'versiones');
+      ok(r.j.documentos === 1 && !q.uno('SELECT 1 FROM contenedores WHERE id = ?', c1.contenedor_id) && !q.uno('SELECT 1 FROM forma_items WHERE contenedor_id = ?', c1.contenedor_id), 'v0.36.8: si era la única versión, se borra el documento completo, y su registro en los enlaces de Forma (se puede volver a traer)');
+      // modo «documentos completos»
+      const d1 = vDe(await subeB('BORRA-D.bin', rnd(200))), d2 = vDe(await subeB('BORRA-D.bin', rnd(200)));
+      r = await borra([ruta(d1)], 'documentos');
+      ok(r.j.documentos === 1 && !q.uno('SELECT 1 FROM contenedores WHERE id = ?', d1.contenedor_id) && !fs.existsSync(ARQ.rutaAbsoluta(d2.ruta_almacen)), 'v0.36.8: con «documentos completos», se borra el documento con todas sus versiones aunque se marque una sola');
+      // una versión citada se conserva (con el motivo)
+      const e1 = vDe(await subeB('BORRA-E.bin', rnd(200))); await subeB('BORRA-E.bin', rnd(200));
+      q.corre("INSERT INTO transiciones (contenedor_id, version_id, de, a, por, fecha) VALUES (?, ?, 'WIP', 'COMPARTIDO', 'prueba', ?)", e1.contenedor_id, e1.id, new Date().toISOString());
+      r = await borra([ruta(e1)], 'versiones');
+      ok(r.j.versiones === 0 && r.j.rechazados.length === 1 && /cita esta versión/.test(r.j.rechazados[0].motivo) && q.uno('SELECT 1 FROM versiones WHERE id = ?', e1.id), 'v0.36.8: una versión citada por una revisión, transición, incidencia o marca se conserva y se dice por qué');
+      // índices: el propio completo (no el de Forma); luego el de Forma
+      const f1 = vDe(await subeB('BORRA-F.bin', rnd(100)));
+      ['.sqlite', '.cdeg', '.cdeg.gz', '.forma.sqlite', '.forma.json'].forEach(x => fs.writeFileSync(path.join(IX, f1.id + x), rnd(50)));
+      q.corre("INSERT OR REPLACE INTO indices_modelo (version_id, estado, fecha) VALUES (?, 'listo', ?)", f1.id, new Date().toISOString());
+      r = await borra(['indices/' + f1.id + '.cdeg'], 'versiones');
+      const quedan = fs.readdirSync(IX).filter(n => n.startsWith(f1.id + '.'));
+      ok(r.j.indices === 1 && quedan.sort().join() === [f1.id + '.forma.json', f1.id + '.forma.sqlite'].sort().join() && !q.uno('SELECT 1 FROM indices_modelo WHERE version_id = ?', f1.id) && q.uno('SELECT 1 FROM versiones WHERE id = ?', f1.id), 'v0.36.8: al marcar un archivo de índice se borra el índice completo de esa versión (el de Forma no) y el documento queda, sin índice ' + JSON.stringify(quedan));
+      r = await borra(['indices/' + f1.id + '.forma.sqlite'], 'versiones');
+      ok(r.j.indices === 1 && !fs.readdirSync(IX).some(n => n.startsWith(f1.id + '.')), 'v0.36.8: y al marcar uno de Forma, el índice de Forma de esa versión');
+      // lo que no se borra desde aquí y solo administradores
+      r = await borra(['cde.sqlite', 'no/existe.bin'], 'versiones');
+      ok(r.status === 200 && r.j.rechazados.length === 2 && fs.existsSync(path.join(DATOS, 'cde.sqlite')) && typeof r.j.liberadoMb === 'number' && typeof r.j.libreMb === 'number', 'v0.36.8: la base de datos y lo que ya no está no se borran (se dice por qué); lo liberado se mide con el espacio libre del disco');
+      const gA = galleta; await entra('lector@anin.gob.pe'); r = await borra(['cde.sqlite'], 'versiones'); galleta = gA;
+      ok(r.status === 403, 'v0.36.8: borrar desde «Uso del disco» es solo para administradores del CDE');
+      const dj = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'modulos', 'disco.js'), 'utf8');
+      ok(/data-sel=/.test(dj) && /id="dsTodo"/.test(dj) && /Borrar definitivamente…/.test(dj) && /name="dsModo" value="documentos"/.test(dj) && /\/api\/admin\/disco\/borrar/.test(dj), 'v0.36.8: en «Uso del disco» cada archivo que se puede borrar tiene su casilla, hay «Marcar todo lo que se ve» y «Borrar definitivamente…» con un diálogo que dice qué pasa con cada tipo');
     }
   } catch (e) { fallos++; console.log('  EXCEPCION ' + (e.stack || e)); }
   finally {
