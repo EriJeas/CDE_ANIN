@@ -308,3 +308,6 @@ body.vforma.sin-menu:not(.con-acople) .herramientas { left: 10px; }
 /* v0.36.13 · la máscara va dentro de la etiqueta de cada parámetro de fecha */
 .la .lacampos .lachip select.lamasc1 { width: auto; min-width: 0; font-size: 11px; padding: 1px 2px; height: 20px; border-radius: 9px; margin-left: 2px; }
 .la .lacampos .lachip { color: var(--er-tx); }   /* el nombre del parámetro se lee también en modo claro */
+/* v0.36.14 · Lookahead 4D: nota de cada parte y aviso de la fecha de corte cuando no es hoy */
+.la .latipo .lanota { margin: -2px 0 6px; } .la .lamodo span { font-weight: 400; }
+.la .lacorte { margin: 2px 0 8px; padding: 5px 10px; border-left: 3px solid var(--aninr, #c8102e); background: color-mix(in srgb, var(--aninr, #c8102e) 10%, transparent); } .la .lacorte button { margin-left: 6px; font-size: 12px; padding: 2px 10px; }
