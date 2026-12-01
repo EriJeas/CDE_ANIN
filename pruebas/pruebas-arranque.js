@@ -1449,6 +1449,22 @@ const duerme = (ms) => new Promise(r => setTimeout(r, ms));
       r = await pide('/api/proyectos/' + pd + '/incidencias'); ok(r.j.incidencias.filter(x => x.origen === 'autodesk-forma').length === 2, 'resincronizar no duplica las incidencias');
       r = await pide(F + '/enlaces/' + eF, { method: 'PUT', json: { incidencias: false } }); r = await pide(F + '/enlaces/' + eF + '/sincronizar', { json: {} }); en = await espera(); ok(en.incidencias === false && !en.resumen.incidencias, 'el enlace puede dejar de traer incidencias');
       r = await pide(F + '/enlaces/' + eF, { method: 'PUT', json: { incidencias: true } });
+      { // v0.36.5 · una sincronización a medias por un reinicio del servidor se retoma sola; tras 3 reinicios sin avance, ya no
+        const CTX = require('../servidor').ctx, SA = path.join(DATOS, 'forma-sinc-en-curso.json');
+        r = await pide(F + '/enlaces/' + eF + '/sincronizar', { json: {} }); const anotada = fs.existsSync(SA) && !!JSON.parse(fs.readFileSync(SA, 'utf8'))[eF]; en = await espera(); await duerme(100);
+        ok(anotada && !fs.existsSync(SA), 'v0.36.5: la sincronización que corre queda anotada en el disco y, al terminar, se borra la anotación');
+        versionesA = 4; fs.writeFileSync(SA, JSON.stringify({ [eF]: { pid: pd, email: 'admin@anin.gob.pe', puerto: srv.address().port, veces: 0, sinAvance: 0, traidos: 0 } }));
+        CTX.forma.retomaSincs(); const corriendo = (CTX.forma.TRABAJOS.get(eF) || {}).estado === 'corriendo' && (CTX.forma.TRABAJOS.get(eF) || {}).reanudada === 1; await duerme(150); en = await espera();
+        const itA4 = (await pide(F + '/enlaces/' + eF + '/items')).j.items.filter(x => x.item === 'urn:i:A').map(x => [x.n_forma, x.estado, String(x.detalle || '').slice(0, 90)]);
+        ok(corriendo && en.resumen.reanudada === 1 && en.resumen.nuevos === 1 && !fs.existsSync(SA), 'v0.36.5: al arrancar, la sincronización que un reinicio dejó a medias se retoma sola y trae solo lo que faltaba (la V4 nueva) ' + JSON.stringify({ corriendo, r: en.resumen, e: en.error, itA4 }));
+        fs.writeFileSync(SA, JSON.stringify({ [eF]: { pid: pd, email: 'admin@anin.gob.pe', puerto: srv.address().port, veces: 3, sinAvance: 3, traidos: 0 } }));
+        CTX.forma.retomaSincs(); await duerme(100); en = (await pide(F + '/enlaces')).j.enlaces.find(z => z.id === eF);
+        ok(!(en.trabajo && en.trabajo.estado === 'corriendo') && /3 veces/.test(en.resumen.aviso || '') && !fs.existsSync(SA), 'v0.36.5: si se retomó 3 veces sin traer nada nuevo (una caída que se repite), ya no se retoma y el enlace lo dice');
+        const fc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'modulos', 'forma-conector.js'), 'utf8'), ih = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+        ok(/se retomó sola tras/.test(fc) && /retomada sola tras un reinicio/.test(fc) && /r\.aviso \?/.test(fc) && /forma-conector\.js\?v=365/.test(ih), 'v0.36.5: la tabla de enlaces dice cuando una sincronización se retomó sola y muestra el aviso si dejó de retomarse');
+        const cf = fs.readFileSync(path.join(__dirname, '..', 'lib', 'conector-forma.js'), 'utf8');
+        ok(/MEM\.espera\(0\.8,/.test(cf) && /AbortController\(\), rlD = setTimeout/.test(cf), 'v0.36.5: la sincronización frena si la memoria pasa del 80 % del tope y una descarga que Autodesk no responde en 2 min falla en vez de colgarla');
+      }
       // v0.13.3 — los modelos de Forma (NWD, sin lector libre) en el visor del CDE: indice desde la base de propiedades de la
       // traduccion que Autodesk ya tiene y geometria leida en el navegador (aqui, un modelo falso del visor de Autodesk)
       {
@@ -2217,6 +2233,101 @@ const duerme = (ms) => new Promise(r => setTimeout(r, ms));
       r = await pide(A + '/enlaces/' + eB, { method: 'DELETE' }); r = await pide(A + '/enlaces/' + eA, { method: 'DELETE' }); r = await pide(A + '/enlaces'); ok(r.j.enlaces.length === 0 && r.j.cuentas.correos === 4, 'al quitar los enlaces lo traído se queda en el CDE');
       r = await pide('/api/aconex/desconectar', { json: {} }); r = await pide('/api/aconex/proyectos'); ok(r.status === 409, 'al desconectar la cuenta se deja de poder leer Aconex');
       delete process.env.ACONEX_PRUEBA; delete process.env.ACONEX_CLIENT_ID; delete process.env.ACONEX_CLIENT_SECRET; oracle.close();
+    }
+    console.log('25. v0.36.5 · Memoria del servidor: carril de trabajos pesados, lector propio con vigía, modelos RVT de Forma');
+    {
+      const MEM = require('../lib/memoria'), { spawn, spawnSync } = require('child_process');
+      for (let i = 0; i < 600 && (MEM.carril().ocupado || MEM.carril().enEspera); i++) await duerme(100);   // lo que quede de pruebas anteriores
+      const u0 = MEM.usoMb(), hijo = spawn(process.execPath, ['-e', 'const b = Buffer.alloc(150 * 1048576, 1); setTimeout(() => {}, 6000)']); await duerme(1500);
+      const u1 = MEM.usoMb(), h1 = MEM.hijosMb(); hijo.kill();
+      ok(h1 >= 140 && u1 - u0 >= 120, 'v0.36.5: lo que usa el servidor cuenta también sus procesos hijos (el lector RVT corre en Python, fuera de Node): un hijo con 150 MB suma ' + h1 + ' MB (antes, 0)');
+      const orden = [], l1 = await MEM.turno('A'), p2 = MEM.turno('B').then(l => { orden.push('B'); return l; }), p3 = MEM.turno('C', { maxEsperaMs: 200 });
+      await duerme(50); const c1 = MEM.carril();
+      ok(orden.length === 0 && c1.ocupado.que === 'A' && c1.enEspera === 2, 'v0.36.5: el carril de trabajos pesados atiende uno a la vez, en orden');
+      const r3 = await p3; ok(r3 === null && MEM.carril().enEspera === 1, 'v0.36.5: quien no puede esperar más de lo dicho se va sin turno (no queda en la cola)');
+      l1(); l1(); const l2 = await p2; ok(orden.join() === 'B' && MEM.carril().ocupado.que === 'B', 'v0.36.5: al soltar el turno pasa el siguiente; soltarlo dos veces no hace nada');
+      l2(); await duerme(10); ok(!MEM.carril().ocupado && MEM.carril().enEspera === 0, 'v0.36.5: sin trabajos, el carril queda libre');
+      r = await pide('/api/estado'); ok(r.j.memoria && r.j.memoria.carril && r.j.memoria.carril.enEspera === 0 && 'ocupado' in r.j.memoria.carril, 'v0.36.5: /api/estado muestra el carril (qué trabajo pesado corre y cuántos esperan)');
+      // un RVT traído de Forma no lanza el lector libre (lo lee el camino del Visor de Autodesk Forma); un IFC de Forma y un RVT de la web, sí
+      delete process.env.FORMA_PREINDICE;
+      const subeO = (nombre, cuerpo, origen) => fetch(B + '/api/proyectos/' + pn + '/subir?carpeta=' + encodeURIComponent(WN) + (origen ? '&origen=' + origen : ''), { method: 'POST', headers: { cookie: galleta, 'x-nombre': encodeURIComponent(nombre) }, body: cuerpo }).then(async x => ({ status: x.status, j: await x.json() }));
+      const rvt = fs.readFileSync(path.join(__dirname, 'muestras', 'minimo-2023.rvt')), ifcE = fs.readFileSync(path.join(__dirname, 'muestras', 'ejemplo.ifc'));
+      const a1 = await subeO('FORMA-ARQ-365.rvt', rvt, 'forma'), a2 = await subeO('FORMA-EST-365.ifc', ifcE, 'forma'), a3 = await subeO('WEB-ARQ-365.rvt', rvt, '');
+      process.env.FORMA_PREINDICE = '0';
+      const est = async (v) => (await pide('/api/modelos/' + pn + '/' + (v.j.version_id || v.j.version) + '/estado')).j.estado || 'sin-indice';
+      const e1 = await est(a1), e2 = await est(a2), e3 = await est(a3);
+      ok(a1.status === 200 && ['sin-indice', 'no-existe', ''].includes(e1) && !['en-cola', 'convirtiendo'].includes(e1) && ['en-cola', 'convirtiendo', 'listo', 'armando', 'error'].includes(e2) && ['en-cola', 'convirtiendo', 'listo', 'armando', 'error', 'no-legible'].includes(e3),
+        'v0.36.5: un RVT traído de Forma ya no lanza el lector libre (lo lee el Visor de Autodesk Forma con la traducción de Autodesk); un IFC de Forma y un RVT cargado por la web sí ' + JSON.stringify([e1, e2, e3]));
+      const esperaM = async (vid, ms) => { const t0 = Date.now(); let st; do { await duerme(300); st = (await pide('/api/modelos/' + pn + '/' + vid + '/estado')).j; } while (['en-cola', 'convirtiendo', 'armando'].includes(st.estado) && Date.now() - t0 < ms); return st; };
+      await esperaM(a2.j.version_id || a2.j.version, 90000); await esperaM(a3.j.version_id || a3.j.version, 90000);
+      // el lector propio con un tope pequeño: el vigía lo detiene antes del tope, el servidor sigue en pie y el modelo queda «grande»
+      const caleta = '/tmp/muestras/caleta.ifc';
+      const subeArchivoGrande = (nombre, ruta) => fetch(B + '/api/proyectos/' + pn + '/subir?carpeta=' + encodeURIComponent(WN), { method: 'POST', headers: { cookie: galleta, 'x-nombre': encodeURIComponent(nombre) }, body: fs.readFileSync(ruta) }).then(async x => ({ status: x.status, j: await x.json() }));
+      if (fs.existsSync(caleta)) {
+        const tope0 = MEM.usoMb(); process.env.MEMORIA_ALERTA = '0.95';
+        // 1) con memoria suficiente, el lector propio lee completo el IFC de La Caleta (27 MB), en su turno del carril
+        process.env.MEMORIA_MB = String(tope0 + 800);
+        const ab = await subeArchivoGrande('CALETA-ARQ-365A.ifc', caleta); const vB = ab.j.version_id || ab.j.version;
+        let pico = 0; let tP = setInterval(() => { pico = Math.max(pico, MEM.usoMb()); }, 50);
+        const stB = await esperaM(vB, 120000); clearInterval(tP);
+        ok(stB.estado === 'listo' && stB.geometria && pico < Number(process.env.MEMORIA_MB), 'v0.36.5: con un tope conocido y memoria suficiente, el lector propio lee completo el IFC de La Caleta (27 MB) ' + JSON.stringify({ e: stB.estado, err: String(stB.error || '').slice(0, 80), pico, tope: process.env.MEMORIA_MB }));
+        // 2) con un tope que no alcanza, el lector compara lo que necesitaría con lo libre y no lo abre: el modelo queda «grande», con la explicación
+        process.env.MEMORIA_MB = String(MEM.usoMb() + 300);
+        const ag = await subeArchivoGrande('CALETA-ARQ-365.ifc', caleta); const vG = ag.j.version_id || ag.j.version;
+        pico = 0; tP = setInterval(() => { pico = Math.max(pico, MEM.usoMb()); }, 50);
+        const stG = await esperaM(vG, 120000); clearInterval(tP); const tope = Number(process.env.MEMORIA_MB);
+        const G = JSON.parse(fs.readFileSync(path.join(DATOS, 'modelos-grandes.json'), 'utf8'));
+        r = await pide('/api/estado');
+        ok(stG.estado === 'error' && /necesita más memoria de la que tiene el servidor: su IFC \(27 MB\) necesitaría unos \d+ MB y el servidor tiene libres -?\d+ MB/.test(stG.error || '') && G[vG] && G[vG].motivo === 'estimado' && pico < tope && r.status === 200 && !MEM.carril().ocupado,
+          'v0.36.5: con un tope de ' + tope + ' MB que no alcanza, el lector propio no abre el IFC (necesitaría más de lo libre): lo explica, el servidor sigue respondiendo (pico ' + pico + ' MB) y el carril queda libre ' + JSON.stringify({ e: stG.estado, err: String(stG.error || '').slice(0, 160) }));
+        const auto = require('../servidor').ctx.modelos.procesa(pn, vG, 'admin@anin.gob.pe'); ok(auto.estado === 'grande', 'v0.36.5: un modelo que agotó la memoria no se vuelve a leer solo (con «Procesar» sí, con el límite puesto)');
+        delete process.env.MEMORIA_MB; delete process.env.MEMORIA_ALERTA;
+      } else ok(true, 'v0.36.5: (sin la muestra de La Caleta en esta máquina, se omite la prueba del vigía con un modelo real)');
+      // si el servidor se cae leyendo un modelo, al arrancar se sabe cuál fue: queda «grande» y no se vuelve a leer solo
+      { const D2 = fs.mkdtempSync(path.join(os.tmpdir(), 'cde-caida-')); fs.writeFileSync(path.join(D2, 'modelo-en-curso.json'), JSON.stringify({ vid: 'v-caido', archivo: 'GRANDE.rvt', usoMb: 498, limiteMb: 512 }));
+        const hijo2 = spawnSync(process.execPath, ['-e', "require('./servidor'); setTimeout(() => process.exit(0), 1500)"], { cwd: path.join(__dirname, '..'), env: Object.assign({}, process.env, { DATOS_DIR: D2, PORT: '0' }), encoding: 'utf8', timeout: 60000 });
+        let G2 = {}; try { G2 = JSON.parse(fs.readFileSync(path.join(D2, 'modelos-grandes.json'), 'utf8')); } catch (e) {}
+        ok(G2['v-caido'] && G2['v-caido'].motivo === 'reinicio' && G2['v-caido'].usoMb === 498 && !fs.existsSync(path.join(D2, 'modelo-en-curso.json')), 'v0.36.5: si el servidor se cayó leyendo un modelo, al arrancar ese modelo queda anotado (no se repite la caída) ' + String(hijo2.stderr || '').slice(0, 200));
+        fs.rmSync(D2, { recursive: true, force: true }); }
+      // el lector RVT en Python con memoria acotada: si pide más, falla con MemoryError (no crece hasta tumbar el servidor)
+      { const py = spawnSync('python3', ['-c', 'import resource\nresource.setrlimit(resource.RLIMIT_DATA, (50*1048576, 50*1048576))\ntry:\n  b = bytearray(200*1048576); print("asigno")\nexcept MemoryError: print("MemoryError")'], { encoding: 'utf8' });
+        const lr = fs.readFileSync(path.join(__dirname, '..', 'lib', 'lector-rvt.js'), 'utf8');
+        ok(String(py.stdout).trim() === 'MemoryError' && /RLIMIT_DATA/.test(lr) && /CDE_RVT_MAX_MB/.test(lr) && /alHijo/.test(lr), 'v0.36.5: el lector RVT (Python) corre con un límite de memoria: si pide más, falla con MemoryError en vez de tumbar el servidor; el CDE conoce su pid para detenerlo'); }
+      // lecturas de PDF en un proceso aparte con límite de memoria (en el servidor): si no cabe, falla ese proceso, no el CDE
+      { const AP = require('../lib/aparte'), pdfE = path.join(__dirname, 'muestras', 'firma-externa-pades.pdf');
+        process.env.MEMORIA_MB = String(MEM.usoMb() + 700);
+        const usa = AP.usar(); let pt = null, ex = null, e1 = null; try { pt = await AP.ejecuta('portada', { ruta: pdfE, nombre: 'x.pdf' }); ex = await AP.ejecuta('resumen', { ruta: pdfE, archivo: 'x.pdf', nombres: [] }); } catch (e) { e1 = e; }
+        const dentro = await require('../lib/qa').leePortada(fs.readFileSync(pdfE), 'x.pdf');
+        ok(usa && !e1 && pt && JSON.stringify(pt.lineas) === JSON.stringify(dentro.lineas) && ex && ex.ex && typeof ex.ex.texto === 'string', 'v0.36.5: en el servidor (Linux con tope), la portada para la QA y el texto y análisis del resumen se leen en un proceso aparte, con el mismo resultado que dentro del CDE ' + String(e1 && e1.message || ''));
+        // un PDF de ~140 KB con una imagen de 7000×7000 en la portada: dentro del CDE, leer su portada lleva el proceso a ~470 MB; aparte, con 200 MB de límite, se lee igual
+        const pdfImg = (W, H) => { const img = zlib.deflateSync(Buffer.alloc(W * H * 3, 0xee), { level: 9 }), cont = 'BT /F1 12 Tf 72 720 Td (PORTADA DE PRUEBA) Tj ET q 400 0 0 400 100 200 cm /Im1 Do Q';
+          const ob = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im1 4 0 R >> /Font << /F1 6 0 R >> >> /Contents 5 0 R >>', null, '<< /Length ' + cont.length + ' >>\nstream\n' + cont + '\nendstream', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+          const pz = [Buffer.from('%PDF-1.4\n')], of = []; let ps = pz[0].length;
+          ob.forEach((o, i) => { of.push(ps); const b = o === null ? Buffer.concat([Buffer.from((i + 1) + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + W + ' /Height ' + H + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ' + img.length + ' >>\nstream\n'), img, Buffer.from('\nendstream\nendobj\n')]) : Buffer.from((i + 1) + ' 0 obj\n' + o + '\nendobj\n'); pz.push(b); ps += b.length; });
+          pz.push(Buffer.from('xref\n0 ' + (ob.length + 1) + '\n0000000000 65535 f \n' + of.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<< /Size ' + (ob.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + ps + '\n%%EOF\n')); return Buffer.concat(pz); };
+        const rI = path.join(DATOS, 'portada-imagen-grande.pdf'); fs.writeFileSync(rI, pdfImg(7000, 7000));
+        const dentroP = spawnSync(process.execPath, ['-e', "require('./lib/qa').leePortada(require('fs').readFileSync(process.argv[1]), 'x.pdf').then(r => console.log(JSON.stringify({ l: r.lineas, mb: Math.round(process.resourceUsage().maxRSS / 1024) })))", rI], { cwd: path.join(__dirname, '..'), encoding: 'utf8', env: Object.assign({}, process.env, { MEMORIA_MB: '' }) });
+        let jd = {}; try { jd = JSON.parse(String(dentroP.stdout).trim().split(/\n/).pop()); } catch (e) {}
+        const u0p = MEM.usoMb(); let picoP = 0; const tPP = setInterval(() => { picoP = Math.max(picoP, MEM.usoMb() - u0p); }, 25);
+        let ptI = null; try { ptI = await AP.ejecuta('portada', { ruta: rI, nombre: 'x.pdf' }, { maxMb: 200 }); } catch (e) { ptI = { error: e.message }; } clearInterval(tPP);
+        ok(jd.mb > 300 && ptI && JSON.stringify(ptI.lineas) === JSON.stringify(jd.l) && picoP < 200, 'v0.36.5: un PDF de ' + Math.round(fs.statSync(rI).size / 1024) + ' KB con una imagen de 7000×7000 en la portada lleva a ' + jd.mb + ' MB al proceso que la lee; aparte, con un límite de 200 MB, se lee igual y el CDE suma solo ' + picoP + ' MB');
+        delete process.env.MEMORIA_MB;
+        ok(!AP.usar() || !!process.env.RENDER, 'v0.36.5: en una PC sin tope de memoria, las lecturas siguen dentro del proceso (como antes)');
+        const rs = fs.readFileSync(path.join(__dirname, '..', 'lib', 'resumen.js'), 'utf8'), qa = fs.readFileSync(path.join(__dirname, '..', 'lib', 'qa.js'), 'utf8');
+        ok(/APARTE\.ejecuta\('resumen'/.test(rs) && /MEM\.turno\('Resumen · '/.test(rs) && /leePortadaSegura\(buf, nombre\)/.test(qa) && /A\.ejecuta\('portada'/.test(qa), 'v0.36.5: el resumen de cada PDF u Office y la lectura de la portada (QA) usan el proceso aparte y el carril'); }
+      // el servidor se relanza con el montón de JS y la memoria nativa a la medida del tope (solo con tope conocido)
+      { const D3 = fs.mkdtempSync(path.join(os.tmpdir(), 'cde-monton-')), envS = Object.assign({}, process.env, { DATOS_DIR: D3, PORT: '0', MEMORIA_MB: '512' }); delete envS.NODE_OPTIONS; delete envS.MALLOC_ARENA_MAX; delete envS.MALLOC_MMAP_THRESHOLD_; delete envS.MALLOC_TRIM_THRESHOLD_; delete envS.CDE_MONTON_LISTO;
+        const prog = "const v8=require('v8'); if (process.env.CDE_MONTON_LISTO) { console.log(JSON.stringify({ monton: Math.round(v8.getHeapStatistics().heap_size_limit/1048576), arena: process.env.MALLOC_ARENA_MAX, mmap: process.env.MALLOC_MMAP_THRESHOLD_, pid: process.pid })); process.exit(0); }";
+        const archP = path.join(__dirname, '..', '_prueba-monton.js'); fs.writeFileSync(archP, fs.readFileSync(path.join(__dirname, '..', 'servidor.js'), 'utf8').replace("(() => {\n  if (require.main !== module || process.env.CDE_MONTON_LISTO", prog + "\n(() => {\n  if (require.main !== module || process.env.CDE_MONTON_LISTO"));
+        const sx = spawnSync(process.execPath, [archP], { env: envS, encoding: 'utf8', timeout: 30000 }); try { fs.unlinkSync(archP); } catch (e) {}
+        let jx = {}; try { jx = JSON.parse(String(sx.stdout).trim().split(/\n/).pop()); } catch (e) {}
+        ok(jx.monton > 250 && jx.monton < 420 && jx.arena === '2' && jx.mmap === '131072', 'v0.36.5: con un tope de 512 MB, el servidor se relanza a sí mismo (mismo proceso) con el montón de JS al 60 % del tope y la memoria nativa que se libera devuelta al sistema ' + JSON.stringify(jx) + String(sx.stderr || '').slice(0, 160));
+        fs.rmSync(D3, { recursive: true, force: true }); }
+      const tr = require('../lib/traspaso'), http = require('http');
+      { const sv = http.createServer((q2, s2) => { s2.writeHead(200); s2.write('abc'); }).listen(0); await new Promise(r2 => sv.on('listening', r2)); const dT = path.join(DATOS, '_tr');
+        let msg = ''; const t0 = Date.now(); try { await tr.baja(await fetch('http://127.0.0.1:' + sv.address().port + '/x'), dT, 700); } catch (e) { msg = e.message; }
+        sv.closeAllConnections(); sv.close();
+        ok(/no mandó datos/.test(msg) && Date.now() - t0 < 5000 && fs.readdirSync(dT).length === 0, 'v0.36.5: una descarga que deja de recibir datos falla sola (no detiene la sincronización) y no deja temporales'); }
     }
   } catch (e) { fallos++; console.log('  EXCEPCION ' + (e.stack || e)); }
   finally {

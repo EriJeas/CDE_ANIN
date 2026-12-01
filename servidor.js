@@ -24,6 +24,26 @@ for (const archivoEnv of ['.env', 'cde.env']) try { for (const l of fs.readFileS
   process.env[m[1]] = v; ENV_DE_ARCHIVO.add(m[1]);
 } } catch (e) {}
 if (ENV_TAPADAS.length) console.log('Configuracion: el .env del CDE manda sobre variables de entorno de Windows para ' + ENV_TAPADAS.join(', '));
+// v0.36.5 · MEMORIA DEL PROCESO A LA MEDIDA DEL TOPE (solo con un tope conocido: el servidor en Render). Dos ajustes, medidos al
+// sincronizar 40 archivos de Forma con el tope de 512 MB:
+//  · el montón de JS: Node lo fija según la memoria de la máquina, no según el tope del contenedor, y deja crecer la basura sin recogerla
+//    hasta pasar el tope (la plataforma mata el proceso: HTTP 502). Se acota al 60 % del tope (leer un PDF de 2,4 MB: +681 MB sin acotar,
+//    +232 MB acotado, mismo resultado).
+//  · la memoria que el proceso libera (descargas, subidas, consultas) no volvía al sistema: con el montón de JS en 54 MB, el proceso seguía
+//    en 314 MB. Con MALLOC_ARENA_MAX=2 y umbrales fijos de mmap/trim (glibc), 150 MB; el pico del servidor bajó de 488 a 386 MB.
+// Se aplican relanzando el mismo proceso (process.execve: mismo PID, sin un proceso extra). Lo que ya esté fijado a mano se respeta.
+(() => {
+  if (require.main !== module || process.env.CDE_MONTON_LISTO || process.platform === 'win32' || typeof process.execve !== 'function') return;
+  const MEMt = require('./lib/memoria'); if (!MEMt.hayTope()) return;
+  const deseado = Math.max(192, Math.round(MEMt.limiteMb() * (Number(process.env.MEMORIA_MONTON) || 0.6)));
+  const fijado = process.execArgv.concat(String(process.env.NODE_OPTIONS || '').split(/\s+/)).some(a => /max-old-space-size/.test(a));
+  const montonGrande = !fijado && require('v8').getHeapStatistics().heap_size_limit / 1048576 > deseado * 1.15;
+  const MALLOC = { MALLOC_ARENA_MAX: '2', MALLOC_MMAP_THRESHOLD_: '131072', MALLOC_TRIM_THRESHOLD_: '131072' }, faltan = Object.keys(MALLOC).filter(k => process.env[k] === undefined);
+  if (!montonGrande && !faltan.length) return;
+  const env = Object.assign({}, process.env, { CDE_MONTON_LISTO: montonGrande ? String(deseado) : 'tal-cual' }); for (const k of faltan) env[k] = MALLOC[k];
+  try { process.execve(process.execPath, [process.execPath].concat(process.execArgv, montonGrande ? ['--max-old-space-size=' + deseado] : [], process.argv.slice(1)), env); }
+  catch (e) { console.error('[memoria] no se pudo ajustar la memoria del proceso:', e.message); }
+})();
 
 const express = require('express'), cookieParser = require('cookie-parser'), compression = require('compression'), crypto = require('crypto');
 const BD = require('./lib/bd'), ACC = require('./lib/acceso'), { AlmacenDisco } = require('./lib/almacen');
@@ -57,7 +77,7 @@ BD.q.corre('INSERT INTO llaves (id, nombre, huella, proyecto_id, creada, por) VA
 const ctx = { express, datosDir: DATOS, almacen, puerto: PUERTO, llaveInterna, nombreServidor: process.env.NOMBRE_CDE || 'CDE ANIN',
   requiereSesion: ACC.requiereSesion, requiereRol: ACC.requiereRol, requiereLlave: ACC.requiereLlave, creaLlave: ACC.creaLlave, rolEn: ACC.rolEn, esAdminGlobal: ACC.esAdminGlobal, sesionDe: ACC.sesionDe };
 
-app.get('/api/estado', (req, res) => res.json({ nombre: ctx.nombreServidor, version: VERSION, modoAcceso: ACC.MODO, visor: require('./compartido-visor/reporte-forma').versionVisor, hora: BD.ahora(), memoria: require('./lib/memoria').estado() }));   // v0.36.2: memoria (uso y tope, en MB) y hora de arranque: si arranque es reciente, el servidor se reinició
+app.get('/api/estado', (req, res) => res.json({ nombre: ctx.nombreServidor, version: VERSION, modoAcceso: ACC.MODO, visor: require('./compartido-visor/reporte-forma').versionVisor, hora: BD.ahora(), memoria: Object.assign(require('./lib/memoria').estado(), { montonMb: Math.round(require('v8').getHeapStatistics().heap_size_limit / 1048576), ajustada: !!process.env.CDE_MONTON_LISTO && process.env.MALLOC_ARENA_MAX === '2' }) }));   // v0.36.2: memoria (uso y tope, en MB) y hora de arranque: si arranque es reciente, el servidor se reinició
 ACC.monta(app);
 require('./lib/correspondencia').monta(app, Object.assign({ db: BD.db }, ctx));   // crea sus tablas antes de que cde.js las consulte
 require('./lib/gestion').monta(app, Object.assign({ db: BD.db }, ctx));           // compartir, suprimidos, marcas, atributos (tablas marcas/compartidos antes que cde.js)
