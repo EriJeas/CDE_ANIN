@@ -311,3 +311,6 @@ body.vforma.sin-menu:not(.con-acople) .herramientas { left: 10px; }
 /* v0.36.14 · Lookahead 4D: nota de cada parte y aviso de la fecha de corte cuando no es hoy */
 .la .latipo .lanota { margin: -2px 0 6px; } .la .lamodo span { font-weight: 400; }
 .la .lacorte { margin: 2px 0 8px; padding: 5px 10px; border-left: 3px solid var(--aninr, #c8102e); background: color-mix(in srgb, var(--aninr, #c8102e) 10%, transparent); } .la .lacorte button { margin-left: 6px; font-size: 12px; padding: 2px 10px; }
+/* v0.36.15 · qué recorre la línea de tiempo y las tres curvas de Seguimiento */
+.la #laRec { flex: 0 0 auto; width: auto; max-width: 300px; font-size: 12px; padding: 3px 6px; }
+.la .laseg { margin: 0 34px 4px 0; flex-wrap: wrap; } .la .laseg button { flex: 0 0 auto; font-size: 12px; padding: 3px 10px; } .la .laseg button.activo { border-color: var(--er-or); color: var(--er-or); }
