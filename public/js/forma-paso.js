@@ -122,6 +122,49 @@
     for (let k = 0; k < ids.length; k++) { const d = ids[k]; let p = 0; try { p = it.getNodeParentId(d); } catch (e) {} padre[d] = p > 0 ? p : 0; if ((k & 0x3ffff) === 0) { await duerme(0); corta(); } }
     return padre;
   }
+  /*
+   * v0.36.3 · EL ÍNDICE EN EL NAVEGADOR, como el visor: si el modelo no cabe en el servidor (la base de propiedades pasa su tope o la memoria no
+   * alcanza), el servidor responde «navegador» y aquí se arma el índice con el mismo extractor (js/compartido-visor.js + js/indice-navegador.js),
+   * leyendo las propiedades del visor de Autodesk que ya tiene el modelo abierto; se sube por trozos comprimidos y el servidor solo los guarda.
+   */
+  async function comprime(texto) {
+    if (typeof CompressionStream === 'undefined') return { cuerpo: texto, gz: false };
+    const cs = new CompressionStream('gzip'), w = cs.writable.getWriter(); w.write(new TextEncoder().encode(texto)); w.close();
+    return { cuerpo: await new Response(cs.readable).arrayBuffer(), gz: true };
+  }
+  async function subeTrozo(trozo) {
+    const z = await comprime(JSON.stringify(trozo)); let ultimo = null;
+    for (let i = 0; i < 4; i++) {
+      if (i) await duerme([0, 3000, 8000, 20000][i]); corta();
+      let r; try { r = await fetch(F + '/modelos/' + encodeURIComponent(VID) + '/indice-navegador', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Comprimido': z.gz ? 'gzip' : '' }, body: z.cuerpo, credentials: 'same-origin', cache: 'no-store' }); }
+      catch (e) { ultimo = new Error('Se cortó la conexión con el CDE al subir el índice.'); continue; }
+      let j = {}; try { j = await r.json(); } catch (e) {}
+      if (r.ok) return j;
+      ultimo = Object.assign(new Error(j.mensaje || ('El CDE respondió ' + r.status)), { status: r.status, codigo: j.error || '' }); if (r.status < 500 && r.status !== 429) throw ultimo;
+    }
+    throw ultimo;
+  }
+  async function indiceNavegador(modelo, pr) {
+    if (!window.CDE_INDICE_NAV || !window.CDE_EXTRACTOR) throw new Error('Falta el extractor del navegador (js/compartido-visor.js, js/indice-navegador.js).');
+    paso('indice', 'va', 'Modelo grande para el servidor: tu navegador arma el índice (como en el visor)…');
+    const I = await correspondencia(modelo), it = modelo.getInstanceTree(); corta();
+    const padre = await arbolEntero(it, I), mapa = I.n > 1, aV = (o) => (mapa ? I.v2(o) : o), aI = (d) => (mapa ? I.v1(d) : d);
+    let raiz = 0; try { raiz = aI(it.getRootId()); } catch (e) {}
+    const t0 = Date.now(); nota('indice-navegador', { nodos: padre.length, memoria: memoria() });
+    const r = await window.CDE_INDICE_NAV.arma({
+      X: window.CDE_EXTRACTOR, formato: ((/\.(rvt|nwd|nwc|ifc)$/i.exec(String(pr.archivo || '')) || [])[1] || '').toLowerCase(),
+      arbol: { padre, n: padre.length, existe: (o) => o === raiz || padre[o] > 0, nombreDe: (o) => { try { return String(it.getNodeName(aV(o)) || ''); } catch (e) { return ''; } } },
+      props: (ids) => new Promise((ok, mal) => {
+        const vids = []; for (const o of ids) { const d = aV(o); if (d > 0) vids.push(d); }
+        if (!vids.length) return ok([]);
+        modelo.getBulkProperties2(vids, { needsExternalId: false }, (res) => ok((res || []).map((x) => ({ id: aI(x.dbId), nombre: x.name || '', propiedades: (x.properties || []).map((p) => ({ g: p.displayCategory || '', n: p.displayName || p.attributeName || '', v: p.displayValue, tipo: p.type, oculto: !!p.hidden })) }))),
+          (e) => mal(new Error('El visor de Autodesk no entregó las propiedades del modelo' + (e && e.message ? ': ' + e.message : '') + '.')));
+      }),
+      envia: (t) => subeTrozo(t), avance: (texto, f) => paso('indice', 'va', texto + (memoria() ? ' · memoria del navegador ' + memoria() : ''), f), corta,
+    });
+    nota('indice-navegador-armado', Object.assign({ segundos: Math.round((Date.now() - t0) / 1000), memoria: memoria() }, r));
+    await api(F + '/modelos/' + encodeURIComponent(VID) + '/indice-navegador/cierra', { json: { elementos: r.elementos, objetos: r.objetos, parametros: r.parametros, vista: pr.vista || '' } });
+  }
   async function subeBinario(url, buf) {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: buf, credentials: 'same-origin', cache: 'no-store' });
     let j = {}; try { j = await r.json(); } catch (e) {}
@@ -162,7 +205,8 @@
       const st = await api(F + '/modelos/' + encodeURIComponent(VID) + '/estado'), t = st.trabajo;
       if (!t) throw new Error('El CDE perdió el trabajo (¿se reinició?). Vuelve a intentarlo.');
       if (t.error) throw Object.assign(new Error(t.error), { codigo: t.codigo || '' });   // v0.36.2: «sin-memoria» deja abrir el modelo sin índice
-      if (t.indice.estado === 'listo') { paso('indice', 'ok', num((t.indice.resumen || {}).elementos) + ' elementos'); break; }
+      if (t.indice.estado === 'listo') { paso('indice', 'ok', num((t.indice.resumen || {}).elementos) + ' elementos' + ((t.indice.resumen || {}).origen === 'navegador' ? ' (armado en tu navegador)' : '')); break; }
+      if (t.indice.estado === 'navegador') { await indiceNavegador(modelo, pr); continue; }   // v0.36.3: no cabe en el servidor: lo arma el navegador
       paso('indice', 'va', t.indice.texto || ''); await duerme(2000); corta();
     }
     // los ids del visor (SVF2) se pasan a los de la base de propiedades (SVF), los del indice; se comprueba con los nombres

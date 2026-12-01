@@ -2029,23 +2029,81 @@ const duerme = (ms) => new Promise(r => setTimeout(r, ms));
           await pide(F + '/modelos/' + mM.vid + '/cancelar', { json: { borrar: true } });
           ok(!require('fs').existsSync(require('path').join(dirI, mM.vid + '.forma.sqlite')) && !require('fs').existsSync(require('path').join(dirI, mM.vid + '.forma.json')), 'cancelar con «borrar» quita el índice guardado');
         }
-        { // v0.36.2 · sin memoria no hay 502: el vigía detiene el hilo del índice antes del tope del servidor, lo dice y no lo reintenta (con más memoria, sí)
-          const fsx = require('fs'), px = require('path'), CF = require('../servidor').ctx.forma, gArch = px.join(process.env.DATOS_DIR, 'forma-indice-grandes.json'), cArch = px.join(process.env.DATOS_DIR, 'forma-indice-en-curso.json');
+        { // v0.36.2 · sin memoria no hay 502 (el vigía) · v0.36.3: el modelo que no cabe en el servidor no se queda sin índice: lo arma el NAVEGADOR, como en el visor
+          const fsx = require('fs'), px = require('path'), zl = require('zlib'), vmx = require('vm'), CF = require('../servidor').ctx.forma, gArch = px.join(process.env.DATOS_DIR, 'forma-indice-grandes.json'), cArch = px.join(process.env.DATOS_DIR, 'forma-indice-en-curso.json');
+          const estadoDe = async (cond) => { let t = null; for (let i = 0; i < 200; i++) { t = (await pide(F + '/modelos/' + mM.vid + '/estado')).j.trabajo; if (t && cond(t)) break; await duerme(50); } return t; };
           process.env.MEMORIA_MB = '64'; process.env.MEMORIA_VIGIA_MS = '20';   // el proceso de pruebas ya usa más del 90 % de 64 MB: el vigía actúa en la primera vuelta
-          r = await pide(F + '/modelos/' + mM.vid + '/preparar', { json: { rehacer: true } }); let tM = null;
-          for (let i = 0; i < 100; i++) { tM = (await pide(F + '/modelos/' + mM.vid + '/estado')).j.trabajo; if (tM && tM.indice.estado !== 'leyendo') break; await duerme(50); }
+          r = await pide(F + '/modelos/' + mM.vid + '/preparar', { json: { rehacer: true } }); const tM = await estadoDe(t => t.indice.estado !== 'leyendo');
           const r2 = await pide(F + '/modelos/' + mM.vid + '/preparar', { json: { rehacer: true } }), est = await pide('/api/estado'), g1 = JSON.parse(fsx.readFileSync(gArch, 'utf8'))[mM.vid];
           const bitM = fsx.readFileSync(px.join(process.env.DATOS_DIR, 'forma-visor.log'), 'utf8').trim().split('\n').map(x => JSON.parse(x)).filter(x => x.vid === mM.vid);
-          ok(tM && tM.codigo === 'sin-memoria' && /no tiene memoria suficiente/.test(tM.error) && /de 64 MB/.test(tM.error) && r2.status === 409 && r2.j.error === 'sin-memoria' && g1 && g1.limiteMb === 64 && !fsx.existsSync(cArch) &&
-            bitM.some(x => x.evento === 'indice-sin-memoria' && x.limiteMb === 64) && est.j.memoria && est.j.memoria.limiteMb === 64 && est.j.memoria.usoMb > 0 && !!est.j.memoria.arranque,
-            'v0.36.2: si armar el índice pasa del 90 % de la memoria del servidor, el vigía detiene el hilo (el servidor sigue en pie, sin 502), lo dice con las cifras, lo anota en la bitácora y el siguiente intento se rechaza al instante; /api/estado muestra memoria y arranque ' + (tM && tM.error || '').slice(0, 90));
+          ok(tM && tM.indice.estado === 'navegador' && tM.codigo === 'navegador' && !tM.error && /lo arma tu navegador/.test(tM.indice.texto) && r2.status === 200 && r2.j.trabajo.indice.estado === 'navegador' && g1 && g1.limiteMb === 64 && !fsx.existsSync(cArch) &&
+            bitM.some(x => x.evento === 'indice-sin-memoria' && x.limiteMb === 64) && bitM.some(x => x.evento === 'indice-al-navegador') && est.j.memoria && est.j.memoria.limiteMb === 64 && est.j.memoria.usoMb > 0 && !!est.j.memoria.arranque,
+            'v0.36.2/v0.36.3: si armar el índice pasa del 90 % de la memoria del servidor, el vigía detiene el hilo (el servidor sigue en pie, sin 502) y el índice pasa al navegador; el siguiente intento va directo al navegador; /api/estado muestra memoria y arranque');
           process.env.MEMORIA_MB = '100000'; delete process.env.MEMORIA_VIGIA_MS;
-          const grandeAntes = !!CF.esGrande(mM.vid); r = await pide(F + '/modelos/' + mM.vid + '/preparar', { json: { rehacer: true } }); let tN = null;
-          for (let i = 0; i < 200; i++) { tN = (await pide(F + '/modelos/' + mM.vid + '/estado')).j.trabajo; if (tN && tN.indice.estado !== 'leyendo') break; await duerme(50); }
+          const grandeAntes = !!CF.esGrande(mM.vid); r = await pide(F + '/modelos/' + mM.vid + '/preparar', { json: { rehacer: true } }); const tN = await estadoDe(t => t.indice.estado !== 'leyendo');
           fsx.writeFileSync(cArch, JSON.stringify({ vid: 'vid-caido', archivo: 'Federado.nwd', inicio: 'x', limiteMb: 512, usoMb: 498 })); delete process.env.MEMORIA_MB; const caido = CF.revisaCaida(), gC = CF.esGrande('vid-caido');
           ok(!grandeAntes && r.status === 200 && tN && tN.indice.estado === 'listo' && caido === 'vid-caido' && gC && gC.motivo === 'reinicio' && gC.usoMb === 498 && !fsx.existsSync(cArch),
-            'v0.36.2: con un servidor de más memoria el mismo modelo vuelve a intentarse y su índice se arma; y si el proceso se cayó con un índice a medias, al arrancar ese modelo queda anotado y no se retoma solo (no hay 502 en bucle)');
+            'v0.36.2: con un servidor de más memoria el mismo modelo vuelve a intentarse en el servidor y su índice se arma; y si el proceso se cayó con un índice a medias, al arrancar ese modelo queda anotado y no se retoma solo (no hay 502 en bucle)');
           try { fsx.unlinkSync(gArch); } catch (e) {} await pide(F + '/modelos/' + mM.vid + '/cancelar', { json: {} });
+          // v0.36.3 · la base de propiedades pasa el tope del servidor (como el visor: 150 MB; aquí se baja para la prueba) → el índice lo arma el navegador y el servidor lo guarda
+          process.env.FORMA_INDICE_MAX_MB = '0.0000001';
+          r = await pide(F + '/modelos/' + mM.vid + '/preparar', { json: { rehacer: true } }); const tG = await estadoDe(t => t.indice.estado !== 'leyendo'); delete process.env.FORMA_INDICE_MAX_MB;
+          const rb = await fetch(B + '/js/compartido-visor.js'), bundle = await rb.text(), rb2 = await fetch(B + '/js/compartido-visor.js', { headers: { 'if-none-match': rb.headers.get('etag') } });
+          const ctxN = { console, setTimeout, Promise, Map, Set }; vmx.createContext(ctxN); vmx.runInContext(bundle, ctxN); vmx.runInContext(fsx.readFileSync(px.join(__dirname, '..', 'public', 'js', 'indice-navegador.js'), 'utf8'), ctxN);
+          // el visor de Autodesk simulado, sobre la misma base de propiedades que sirve el Autodesk falso
+          const { DatabaseSync } = require('node:sqlite'), rS = px.join(require('os').tmpdir(), 'cde-nav-' + Date.now() + '.sdb'); fsx.writeFileSync(rS, MDX.sdb);
+          const dbS = new DatabaseSync(rS, { readOnly: true }), atS = new Map(dbS.prepare('SELECT * FROM _objects_attr').all().map(a => [Number(a.id), a])), porS = new Map();
+          for (const f of dbS.prepare('SELECT entity_id e, attribute_id a, v.value v FROM _objects_eav JOIN _objects_val v ON v.id = value_id').all()) { let l = porS.get(f.e); if (!l) { l = []; porS.set(f.e, l); } l.push(f); }
+          let maxS = 0; for (const e of porS.keys()) if (e > maxS) maxS = e; const paS = new Int32Array(maxS + 1), noS = new Map();
+          for (const [e, l] of porS) for (const f of l) { const a = atS.get(f.a); if (a.category === '__parent__') paS[e] = Number(f.v); if (a.category === '__name__') noS.set(e, String(f.v)); }
+          let trozos = 0, ultTrozo = null;
+          const resN = await ctxN.CDE_INDICE_NAV.arma({ X: ctxN.CDE_EXTRACTOR, formato: 'nwd', arbol: { padre: paS, n: paS.length, existe: (o) => o === 1 || paS[o] > 0, nombreDe: (o) => noS.get(o) || '' },
+            props: (ids) => Promise.resolve(ids.map(e => ({ id: e, nombre: noS.get(e) || '', propiedades: (porS.get(e) || []).map(f => { const a = atS.get(f.a); return { g: a.category, n: a.display_name || a.name, v: f.v, tipo: a.data_type, oculto: (a.flags & 1) === 1 }; }) }))),
+            envia: async (t) => { trozos++; const rr = await fetch(B + F + '/modelos/' + mM.vid + '/indice-navegador', { method: 'POST', headers: { cookie: galleta, 'content-type': 'application/octet-stream', 'x-comprimido': 'gzip' }, body: zl.gzipSync(JSON.stringify(t)) }); ultTrozo = rr.status; } });
+          const tR = (await pide(F + '/modelos/' + mM.vid + '/estado')).j.trabajo, cierra = await pide(F + '/modelos/' + mM.vid + '/indice-navegador/cierra', { json: { elementos: resN.elementos, objetos: resN.objetos, parametros: resN.parametros } });
+          const tL = (await pide(F + '/modelos/' + mM.vid + '/estado')).j.trabajo, rIx = px.join(process.env.DATOS_DIR, 'indices', mM.vid + '.forma.sqlite'), fichaJ = JSON.parse(fsx.readFileSync(rIx.replace(/\.sqlite$/, '.json'), 'utf8'));
+          // el mismo modelo, como lo arma el servidor (leeBaseSdb): mismo índice
+          const XS = require('../compartido-visor/extractor-modelos'), rSrv = rS + '.srv.sqlite', ixS = new XS.Indice(rSrv); XS.leeBaseSdb(rS, XS.clasificadores(), 'nwd', null, ixS); ixS.cierra({}); dbS.close();
+          const qx = (r0, sql) => { const d = new DatabaseSync(r0, { readOnly: true }); try { return d.prepare(sql).all().map(x => Object.values(x).join('|')).join(';'); } finally { d.close(); } };
+          const mismo = ['SELECT e, modelo, cat, fam, tip, niv, clase FROM elem ORDER BY e', 'SELECT nombre FROM attr ORDER BY nombre', 'SELECT a.nombre, e, v.v FROM eav JOIN attr a ON a.id = eav.a JOIN val v ON v.id = eav.v ORDER BY 1, 2, 3'].map(sql => qx(rIx, sql) === qx(rSrv, sql));
+          try { fsx.unlinkSync(rS); fsx.unlinkSync(rSrv); } catch (e) {}
+          ok(tG && tG.indice.estado === 'navegador' && rb.status === 200 && /CDE_EXTRACTOR/.test(bundle) && rb2.status === 304 && trozos >= 2 && ultTrozo === 200 && tR.indice.estado === 'recibiendo' && /lo guarda/.test(tR.indice.texto) &&
+            cierra.status === 200 && tL.indice.estado === 'listo' && tL.indice.resumen.origen === 'navegador' && tL.indice.resumen.elementos === resN.elementos && fichaJ.resumen.origen === 'navegador' && mismo.every(Boolean),
+            'v0.36.3: si la base de propiedades pasa el tope del servidor, el índice lo arma el navegador con el MISMO extractor (servido tal cual en js/compartido-visor.js), lo sube por trozos comprimidos y el servidor lo guarda: elementos, clasificación, parámetros y valores idénticos a los del servidor ' + JSON.stringify({ trozos, elementos: resN.elementos, mismo }));
+          const sinT = await pide(F + '/modelos/' + mM.vid + '/indice-navegador/cierra', { json: {} });
+          ok(sinT.status === 409 && sinT.j.error === 'sin-preparar', 'v0.36.3: sin un modelo esperando su índice desde el navegador, el CDE no acepta trozos ni cierres');
+          { // v0.36.3 · la misma comparación con un federado de verdad en forma (3 archivos, niveles, 5 categorías, partes de geometría, enteros, reales, un atributo oculto)
+            const rE = px.join(require('os').tmpdir(), 'cde-eq-' + Date.now() + '.sdb'), dE = new DatabaseSync(rE);
+            dE.exec('CREATE TABLE _objects_attr (id INTEGER PRIMARY KEY, name TEXT, category TEXT, data_type INTEGER, data_type_context TEXT, description TEXT, display_name TEXT, flags INTEGER, display_precision INTEGER); CREATE TABLE _objects_val (id INTEGER PRIMARY KEY, value BLOB); CREATE TABLE _objects_eav (id INTEGER PRIMARY KEY, entity_id INTEGER, attribute_id INTEGER, value_id INTEGER);');
+            [[1, 'parent', '__parent__', 11, 0], [2, 'name', '__name__', 20, 0], [3, 'Category', '__category__', 20, 1], [4, 'Categoría', 'Elemento', 20, 0], [5, 'Familia', 'Elemento', 20, 0], [6, 'Tipo', 'Elemento', 20, 0], [7, 'Nivel', 'Restricciones', 20, 0], [8, 'Área', 'Cotas', 3, 0], [9, 'Volumen', 'Cotas', 3, 0],
+              [10, 'Marca', 'Datos de identidad', 20, 0], [11, 'Type', 'Item', 20, 0], [12, 'Icon', 'Item', 20, 0], [13, 'Source File', 'Item', 20, 0], [14, 'Oculto', 'Datos de identidad', 20, 1], [15, 'Cantidad', 'Otros', 2, 0], [16, 'Material', 'Item', 20, 0]].forEach(a => dE.prepare('INSERT INTO _objects_attr (id, name, category, data_type, display_name, flags) VALUES (?,?,?,?,?,?)').run(a[0], a[1], a[2], a[3], a[1], a[4]));
+            const vE = new Map(), valE = (v) => { const k = typeof v + ':' + String(v); if (!vE.has(k)) { vE.set(k, vE.size + 1); dE.prepare('INSERT INTO _objects_val VALUES (?,?)').run(vE.get(k), v); } return vE.get(k); }, insE = dE.prepare('INSERT INTO _objects_eav (entity_id, attribute_id, value_id) VALUES (?,?,?)'), pE = (e, a, v) => insE.run(e, a, valE(v));
+            const CE = [['Revit Walls', 'Muros', 'Muro básico', 'Muro 15 cm'], ['Revit Doors', 'Puertas', 'Puerta simple', '0.90 x 2.10'], ['Revit Floors', 'Suelos', 'Losa', 'Losa 20 cm'], ['Revit Pipes', 'Tuberías', 'Tubería', 'PVC 4"'], ['Revit Structural Columns', 'Pilares estructurales', 'Columna', 'C-40x40']];
+            dE.exec('BEGIN'); let idE = 1; pE(1, 2, 'Hospital-Federado.nwd'); const arE = [], caE = [];
+            for (const f of ['ARQ-100022.nwc', 'EST-100022.nwc', 'IISS-100022.nwc']) { idE++; pE(idE, 1, 1); pE(idE, 2, f); arE.push(idE); }
+            arE.forEach((fa, i) => { for (let n = 1; n <= 3; n++) { idE++; pE(idE, 1, fa); pE(idE, 2, 'Nivel ' + n); caE.push([idE, i, n]); } });
+            for (let k = 0; k < 240; k++) { const [ca, fi, nv] = caE[k % caE.length], c = CE[(k + fi) % CE.length]; idE++; const e = idE;
+              pE(e, 1, ca); pE(e, 2, c[2] + ' [' + (300000 + k) + ']'); pE(e, 3, c[0]); pE(e, 4, c[1]); pE(e, 5, c[2]); pE(e, 6, c[3] + (k % 7 === 0 ? ' especial' : '')); pE(e, 7, 'Nivel ' + nv); pE(e, 8, k % 5 === 0 ? 12 : 3.25 + k / 8); pE(e, 9, 0.1 + 0.2 * (k % 3)); pE(e, 10, 'M-' + (k % 23)); pE(e, 14, 'secreto'); pE(e, 15, BigInt(k % 4)); pE(e, 13, ['ARQ-100022.rvt', 'EST-100022.rvt', 'IISS-100022.rvt'][fi]);
+              for (let g = 0; g < 2; g++) { idE++; pE(idE, 1, e); pE(idE, 2, 'Sólido'); pE(idE, 11, 'Solid'); pE(idE, 16, g ? 'Concreto' : 'Acero'); } }
+            dE.exec('COMMIT');
+            const atE = new Map(dE.prepare('SELECT * FROM _objects_attr').all().map(a => [Number(a.id), a])), poE = new Map();
+            for (const f of dE.prepare('SELECT entity_id e, attribute_id a, v.value v FROM _objects_eav JOIN _objects_val v ON v.id = value_id').all()) { let l = poE.get(f.e); if (!l) { l = []; poE.set(f.e, l); } l.push(f); }
+            dE.close(); const paE = new Int32Array(idE + 1), noE = new Map();
+            for (const [e, l] of poE) for (const f of l) { const a = atE.get(f.a); if (a.category === '__parent__') paE[e] = Number(f.v); if (a.category === '__name__') noE.set(e, String(f.v)); }
+            const rSe = rE + '.srv.sqlite', ixSe = new XS.Indice(rSe); XS.leeBaseSdb(rE, XS.clasificadores(), 'nwd', null, ixSe); ixSe.cierra({});
+            const rNa = rE + '.nav.sqlite', wE = new (require('worker_threads').Worker)(px.join(__dirname, '..', 'lib', 'trabajador-indice-navegador.js'), { workerData: { ruta: rNa, modelo: 'Hospital-Federado.nwd' } }); let nE = 0; const peE = new Map();
+            wE.on('message', (m) => { const f = peE.get(m.id); peE.delete(m.id); f(m); }); const pidE = (msg) => new Promise((ok2) => { const i = ++nE; peE.set(i, ok2); wE.postMessage(Object.assign({ id: i }, msg)); });
+            const resE = await ctxN.CDE_INDICE_NAV.arma({ X: ctxN.CDE_EXTRACTOR, formato: 'nwd', arbol: { padre: paE, n: paE.length, existe: (o) => o === 1 || paE[o] > 0, nombreDe: (o) => noE.get(o) || '' },
+              props: (ids) => Promise.resolve(ids.map(e => ({ id: e, nombre: noE.get(e) || '', propiedades: (poE.get(e) || []).map(f => { const a = atE.get(f.a); return { g: a.category, n: a.display_name || a.name, v: f.v, tipo: a.data_type, oculto: (a.flags & 1) === 1 }; }) }))),
+              envia: async (t) => { await pidE({ trozo: JSON.parse(JSON.stringify(t)) }); } });
+            await pidE({ cierra: true }); await wE.terminate();
+            const igE = ['SELECT e, modelo, cat, fam, tip, niv, clase FROM elem ORDER BY e', 'SELECT nombre FROM attr WHERE id IN (SELECT DISTINCT a FROM eav) ORDER BY nombre',   /* un atributo definido sin ningún valor solo lo copia el servidor (vacío) */ 'SELECT a.nombre, e, v.v FROM eav JOIN attr a ON a.id = eav.a JOIN val v ON v.id = eav.v ORDER BY 1, 2, 3'].map(sql => qx(rNa, sql) === qx(rSe, sql));
+            const cuentas = qx(rNa, 'SELECT clase, COUNT(*) FROM elem GROUP BY clase'), real = qx(rNa, "SELECT DISTINCT v.v FROM eav JOIN attr a ON a.id = eav.a JOIN val v ON v.id = eav.v WHERE a.nombre = 'Volumen' ORDER BY 1");
+            for (const x of [rE, rSe, rNa]) try { fsx.unlinkSync(x); } catch (e) {}
+            ok(igE.every(Boolean) && resE.elementos === 240 && cuentas === '1|240;2|480' && /0\.30000000000000004/.test(real),
+              'v0.36.3: en un federado de 3 archivos con niveles, categorías, partes de geometría, enteros, reales y un atributo oculto, el índice del navegador es idéntico al del servidor (elementos y partes con su archivo, categoría, familia, tipo y nivel; parámetros con valores; valores, con los reales escritos por el SQLite del servidor; el oculto fuera) ' + JSON.stringify({ igE, cuentas }));
+          }
+          await pide(F + '/modelos/' + mM.vid + '/cancelar', { json: {} });
         }
         // la biblioteca del visor de Autodesk, servida por el CDE (cache en disco; a los hilos se les antepone el arreglo de WebSocket)
         const antes = MDX.lmv; let rl = await fetch(B + '/lmv/7.*/viewer3D.min.js'); const tl = await rl.text();
