@@ -25,7 +25,7 @@
     return j || {};
   }
   /** «partida | descripción | sector | inicio | fin» de la clave con que el Lookahead guarda cada protocolo. */
-  const partes = (clave) => { const x = String(clave).split('|'), n = x.length; return n >= 5 ? { cod: x[0], des: x.slice(1, n - 3).join('|'), sec: x[n - 3], ini: x[n - 2], fin: x[n - 1] } : { cod: x[0] || '', des: x[1] || '', sec: x[2] || '', ini: '', fin: '' }; };
+  const partes = (clave) => { const x = String(clave).replace(/\|R$/, '').split('|'), n = x.length; return n >= 5 ? { cod: x[0], des: x.slice(1, n - 3).join('|'), sec: x[n - 3], ini: x[n - 2], fin: x[n - 1] } : { cod: x[0] || '', des: x[1] || '', sec: x[2] || '', ini: '', fin: '' }; };
   const nombreMio = () => { let g = ''; try { g = localStorage.getItem('cde.la.elabora') || ''; } catch (e) {} return g; };
   const esAlias = (n) => !n || /@/.test(n) || n.toLowerCase() === String(QUIEN).split('@')[0].toLowerCase();
 
