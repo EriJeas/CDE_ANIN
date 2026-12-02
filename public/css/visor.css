@@ -328,3 +328,6 @@ body.vforma.sin-menu:not(.con-acople) .herramientas { left: 10px; }
 .la .lammat .lamsep { width: 14px; min-width: 14px; border: 0; background: transparent; }
 .la .lamdos { display: flex; gap: 14px; flex-wrap: wrap; } .la .lamres { flex: 1 1 100%; min-width: 300px; overflow-x: auto; } .la .lamres h5 { margin: 4px 0; font-family: var(--er-f); font-size: 12.5px; } .la .lamres.activa h5 { color: var(--er-or); }
 .la th.lamact, .la td.lamact { background: color-mix(in srgb, var(--er-or) 12%, transparent); } .la .lamdet { margin-top: 10px; }
+/* v0.36.21 · matriz: relación por patrón e indicadores de orden */
+.la select.lamrel { font-size: 12px; padding: 2px 4px; max-width: 260px; } .la .laind { margin: 4px 0 8px; padding: 6px 10px; border-left: 3px solid #5aa9e6; background: color-mix(in srgb, #5aa9e6 10%, transparent); }
+.la .lamxuso { margin: 2px 0 6px; padding: 4px 10px; border-left: 3px solid #5aa9e6; background: color-mix(in srgb, #5aa9e6 10%, transparent); }
