@@ -331,3 +331,6 @@ body.vforma.sin-menu:not(.con-acople) .herramientas { left: 10px; }
 /* v0.36.21 · matriz: relación por patrón e indicadores de orden */
 .la select.lamrel { font-size: 12px; padding: 2px 4px; max-width: 260px; } .la .laind { margin: 4px 0 8px; padding: 6px 10px; border-left: 3px solid #5aa9e6; background: color-mix(in srgb, #5aa9e6 10%, transparent); }
 .la .lamxuso { margin: 2px 0 6px; padding: 4px 10px; border-left: 3px solid #5aa9e6; background: color-mix(in srgb, #5aa9e6 10%, transparent); }
+/* v0.36.22 · Lookahead 4D variable: buscar partida y cuadre de las alertas */
+.la .labus { margin: 2px 0 8px; flex-wrap: wrap; align-items: center; } .la .labus input[type="search"] { flex: 1 1 320px; max-width: 520px; font-size: 12.5px; padding: 5px 8px; } .la .labus select { flex: 0 0 auto; width: auto; font-size: 12px; padding: 4px 6px; } .la .labus button { flex: 0 0 auto; font-size: 12px; }
+.la .lacuadre { margin: 0 0 10px; padding: 6px 10px; border-left: 3px solid #5aa9e6; background: color-mix(in srgb, #5aa9e6 8%, transparent); } .la .lacuadre table { margin: 4px 0; } .la .lacuadre p { margin: 2px 0 0; }
