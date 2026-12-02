@@ -314,3 +314,10 @@ body.vforma.sin-menu:not(.con-acople) .herramientas { left: 10px; }
 /* v0.36.15 · qué recorre la línea de tiempo y las tres curvas de Seguimiento */
 .la #laRec { flex: 0 0 auto; width: auto; max-width: 300px; font-size: 12px; padding: 3px 6px; }
 .la .laseg { margin: 0 34px 4px 0; flex-wrap: wrap; } .la .laseg button { flex: 0 0 auto; font-size: 12px; padding: 3px 10px; } .la .laseg button.activo { border-color: var(--er-or); color: var(--er-or); }
+/* v0.36.19 · Lookahead 4D variable: juegos de partida y fechas armados a mano y su comprobación */
+.la .lajmodo { margin: 2px 0 8px; flex-wrap: wrap; } .la .lajmodo button { flex: 0 0 auto; font-size: 12px; } .la .lajmodo button.activo { border-color: var(--er-or); color: var(--er-or); }
+.la .lajuegos { overflow-x: auto; margin: 4px 0 6px; } .la .lajuegos table { min-width: 900px; } .la .lajuegos td { vertical-align: top; }
+.la .lajuegos .lachip { display: inline-flex; align-items: center; gap: 3px; margin: 1px 3px 2px 0; padding: 1px 4px 1px 8px; border: 1px solid var(--borde); border-radius: 10px; font-size: 11.5px; color: var(--er-tx); background: transparent; }
+.la .lajuegos .lachip select.lamasc1 { width: auto; min-width: 0; font-size: 11px; padding: 1px 2px; height: 20px; border-radius: 9px; } .la .lajuegos .lachipx { border: 0; background: transparent; padding: 0 4px; cursor: pointer; color: inherit; }
+.la .lajuegos .lajmas { font-size: 12px; padding: 0 7px; line-height: 18px; } .la .lajuegos tr.laincompleto td:first-child { border-left: 3px solid var(--er-or); }
+.la .lajtit { margin: 12px 0 2px; font-family: var(--er-f); font-size: 13.5px; }

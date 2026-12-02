@@ -11,7 +11,7 @@
   const Q = new URLSearchParams(location.search), PID = Q.get('pid') || '', app = document.getElementById('app');
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const RES = { correcto: 'Ejecutado correctamente', 'no-verificado': 'No se ha verificado en campo' };
-  const BASE = '/api/proyectos/' + encodeURIComponent(PID) + '/lookahead';
+  const BASE = '/api/proyectos/' + encodeURIComponent(PID) + '/lookahead', VARIA = new URLSearchParams(location.search).get('variante') === 'variable', Q1 = VARIA ? '?variante=variable' : '';   /* v0.36.19: los protocolos del «Lookahead 4D variable» se guardan aparte */
   const fch = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
   const hoyI = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
   const diasDe = (a, b) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 864e5));
@@ -74,7 +74,7 @@
         $('rEq').innerHTML = EQ.length ? EQ.map((e) => { const st = FMT.estadoEquipo(e, fe); return '<label class="eq"><input type="checkbox" data-eq="' + esc(e.id) + '"' + (sel.has(e.id) ? ' checked' : '') + (ed ? '' : ' disabled') + '><span><b>' + esc(e.nombre) + '</b>' + (e.serie ? ' · serie ' + esc(e.serie) : '') + '<br><small class="' + (st === 'vencido' ? 'mal' : 'nota') + '">Certificado ' + esc(e.cert || '(sin número)') + (e.vence ? ' · vence ' + fch(e.vence) : ' · sin fecha de vencimiento') + (st === 'vencido' ? ' · VENCIDO a la fecha de la actividad' : '') + '</small></span></label>'; }).join('') : '<p class="nota" style="margin:0">Aún no hay equipos registrados. Se registran en el visor: Lookahead 4D › «9 · Protocolos» › Equipos y certificados.</p>'; };
       pintaEq(); $('rFecha').onchange = pintaEq;
       const g = $('rGuarda'); if (g) g.onclick = async () => { const reg = { fmt: fmtAct, datos: FMT.lee(cuerpo), fecha: $('rFecha').value, plano: $('rPlano').value, obs: $('rObs').value, equipos: [...document.querySelectorAll('[data-eq]:checked')].map((i) => i.dataset.eq), por: nombreMio() };
-        const manda = async (acepta) => api(BASE + '/registro', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clave, reg: Object.assign({ aceptaVencidos: acepta }, reg) }) });
+        const manda = async (acepta) => api(BASE + '/registro' + Q1, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clave, reg: Object.assign({ aceptaVencidos: acepta }, reg) }) });
         g.disabled = true; rm.className = 'mal'; rm.textContent = 'Guardando…';
         try { let r; try { r = await manda(false); } catch (e) { if (/vencido/.test(e.message) && window.confirm(e.message + '\n\n¿Registrar de todos modos?')) r = await manda(true); else throw e; } P[clave] = Object.assign(pr, r.protocolo); const y = window.scrollY; ficha(clave); window.scrollTo(0, y); const m2 = document.getElementById('rMsg'); m2.className = 'nota'; m2.textContent = 'Registro guardado · ' + FMT.TXT[r.protocolo.reg.res || ''] + '.'; }
         catch (e) { g.disabled = false; rm.textContent = e.message || 'No se pudo guardar el registro.'; } };
@@ -82,7 +82,7 @@
       cajaF.innerHTML = FMT.ROLES.map(([r, t], i) => { const z = tiene(r), despues = FMT.ROLES.slice(i + 1).some((q) => tiene(q[0])), falta = (i >= 2 && !tiene('contratista')) || (i === 3 && !tiene('supervision'));
         return '<div class="firma"><b>' + t + '</b>' + (z ? '<div>' + esc(z.nombre) + '</div><small class="nota">' + esc(new Date(z.cuando).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })) + ' · cuenta ' + esc(String(z.por).split('@')[0]) + '</small>' : despues ? '<small class="nota">No firmó (ya firmó un rol posterior).</small>' : falta ? '<small class="nota">Pendiente: antes firma ' + (!tiene('contratista') ? 'el contratista' : 'la supervisión') + '.</small>' : !pr.reg ? '<small class="nota">Pendiente: primero se guarda el registro.</small>' : ed ? '<div class="botones" style="margin-top:6px"><input type="text" data-fn="' + r + '" placeholder="Nombre y apellido de quien firma" value="' + esc(nombreMio()) + '"><button class="bot" data-fr="' + r + '">Firmar</button></div>' : '<small class="nota">Pendiente.</small>') + '</div>'; }).join('') + '<p class="nota" style="margin-bottom:0">Las firmas van en orden y llevan la fecha y la hora que pone el CDE. La del subcontratista es opcional.</p>';
       cajaF.querySelectorAll('[data-fr]').forEach((b) => { b.onclick = async () => { const rol = b.dataset.fr, nombre = cajaF.querySelector('[data-fn="' + rol + '"]').value; b.disabled = true;
-        try { const r = await api(BASE + '/firma', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clave, rol, nombre }) }); P[clave] = Object.assign(pr, r.protocolo); const y = window.scrollY; ficha(clave); window.scrollTo(0, y); }
+        try { const r = await api(BASE + '/firma' + Q1, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clave, rol, nombre }) }); P[clave] = Object.assign(pr, r.protocolo); const y = window.scrollY; ficha(clave); window.scrollTo(0, y); }
         catch (e) { b.disabled = false; $('fMsg').textContent = e.message || 'No se pudo firmar.'; } }; });
     }
     const f = document.getElementById('cf'), m = document.getElementById('cMsg'), caja = document.getElementById('cFotos'), val = (n) => { const r = f.querySelector('[name=' + n + ']:checked'); return r ? r.value : ''; };
@@ -97,7 +97,7 @@
     const g = document.getElementById('cGuarda'); if (g) g.onclick = async () => {
       const d = { por: f.por.value, actPor: f.por.value, fotos: F, nod: val('nod'), nodCod: f.nodCod.value, nodDesde: f.nodDesde.value, nodCierre: f.nodCierre.value, liberada: val('liberada'), liberadaPor: f.liberadaPor.value, resultado: f.resultado.value, enModelo: val('enModelo'), obs: f.obs.value };
       g.disabled = true; m.textContent = 'Guardando…';
-      try { const r = await api(BASE + '/conformidad', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clave, conf: d }) }); pr.conf = r.conf; try { localStorage.setItem('cde.la.elabora', r.conf.por); } catch (e) {} const y = window.scrollY; ficha(clave); window.scrollTo(0, y); document.getElementById('cMsg').textContent = 'Conformidad guardada.'; document.getElementById('cMsg').className = 'nota'; }
+      try { const r = await api(BASE + '/conformidad' + Q1, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clave, conf: d }) }); pr.conf = r.conf; try { localStorage.setItem('cde.la.elabora', r.conf.por); } catch (e) {} const y = window.scrollY; ficha(clave); window.scrollTo(0, y); document.getElementById('cMsg').textContent = 'Conformidad guardada.'; document.getElementById('cMsg').className = 'nota'; }
       catch (e) { g.disabled = false; m.textContent = e.message || 'No se pudo guardar la conformidad.'; m.scrollIntoView({ block: 'center' }); }
     };
   }
@@ -119,7 +119,7 @@
   (async () => {
     if (!PID) { app.innerHTML = '<p class="mal">Falta el proyecto en la dirección (…conformidad.html?pid=…). Ábrela desde el Lookahead 4D del visor.</p>'; return; }
     try {
-      const [d, p] = await Promise.all([api(BASE), api('/api/proyectos/' + encodeURIComponent(PID)).catch(() => null)]);
+      const [d, p] = await Promise.all([api(BASE + Q1), api('/api/proyectos/' + encodeURIComponent(PID)).catch(() => null)]);
       P = (d.config && d.config.protocolos) || {}; EQ = (d.config && d.config.equipos) || []; PUEDE = !!d.puedeGuardar; QUIEN = d.quien || ''; if (p && p.nombre) document.getElementById('cProy').textContent = (p.codigo ? p.codigo + ' · ' : '') + p.nombre;
       const n = Q.get('p'), k = n && Object.keys(P).find((c) => P[c].n === n); if (k) ficha(k); else lista();
     } catch (e) { app.innerHTML = '<p class="mal">' + esc(e.message) + '</p>' + (e.sesion ? '<a class="bot pri" href="index.html">Ir al CDE a iniciar sesión</a>' : ''); }
