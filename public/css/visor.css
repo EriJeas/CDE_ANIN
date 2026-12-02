@@ -334,3 +334,10 @@ body.vforma.sin-menu:not(.con-acople) .herramientas { left: 10px; }
 /* v0.36.22 · Lookahead 4D variable: buscar partida y cuadre de las alertas */
 .la .labus { margin: 2px 0 8px; flex-wrap: wrap; align-items: center; } .la .labus input[type="search"] { flex: 1 1 320px; max-width: 520px; font-size: 12.5px; padding: 5px 8px; } .la .labus select { flex: 0 0 auto; width: auto; font-size: 12px; padding: 4px 6px; } .la .labus button { flex: 0 0 auto; font-size: 12px; }
 .la .lacuadre { margin: 0 0 10px; padding: 6px 10px; border-left: 3px solid #5aa9e6; background: color-mix(in srgb, #5aa9e6 8%, transparent); } .la .lacuadre table { margin: 4px 0; } .la .lacuadre p { margin: 2px 0 0; }
+/* v0.36.24 · Tablas de planificación: casillas que juntan parámetros repetidos */
+.tpcampo.tpjunta { display: flex; flex-wrap: wrap; gap: 3px; white-space: normal; overflow: visible; padding: 3px 4px; }
+.tpchip { display: inline-flex; align-items: center; gap: 1px; max-width: 100%; padding: 1px 2px 1px 6px; border: 1px solid var(--borde); border-radius: 10px; background: color-mix(in srgb, var(--er-or) 14%, transparent); }
+.tpchip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px; }
+.tpchip button { padding: 0 4px; min-height: 0; line-height: 1.3; border: 0; background: transparent; font-size: 12px; }
+.tpotro { flex: none; font-size: 11px; padding: 3px 6px; white-space: nowrap; }
+.tprep { margin: 8px 0 0; }

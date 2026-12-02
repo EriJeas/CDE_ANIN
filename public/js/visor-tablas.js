@@ -15,8 +15,21 @@ export function monta(V) {
   const descarga = (nombre, contenido, tipo) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([contenido], { type: tipo || 'text/csv;charset=utf-8' })); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
   const csvDe = (filas) => '﻿' + filas.map(f => f.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(';')).join('\r\n');
   const f2 = (n) => (Math.round(n * 100) / 100).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const nombreCampo = (c) => !c ? '' : c.tipo === 'dim' ? '● ' + DIMS[c.dim] : c.nombre;
-  const corto = (c) => !c ? '' : c.tipo === 'dim' ? DIMS[c.dim] : c.nombre.replace(/^.*\/\s*/, '');
+  const nombreCampo = (c) => !c ? '' : c.tipo === 'dim' ? '● ' + DIMS[c.dim] : (c.nombres && c.nombres.length > 1 ? c.nombres.join(' + ') : c.nombre);
+  const corto = (c) => !c ? '' : c.tipo === 'dim' ? DIMS[c.dim] : c.nombre.replace(/^.*\/\s*/, '') + (c.nombres && c.nombres.length > 1 ? ' (+' + (c.nombres.length - 1) + ')' : '');
+  /* v0.36.24 · REPETIDOS: una pestaña o un nivel junta hasta 6 parámetros que solo cambian en el número o en el grupo («ID Partida», «ID Partida 02»,
+     «ID Partida N°01», «… [Datos]»). El elemento entra en la fila de CADA uno de sus valores; dos casillas con repetidos se emparejan por orden. */
+  const MAXJ = 6, nombresDe = (c) => !c || c.tipo !== 'param' ? [] : (c.nombres && c.nombres.length ? c.nombres : [c.nombre]);
+  const campoN = (ns) => { ns = [...new Set(ns)].slice(0, MAXJ); return ns.length > 1 ? { tipo: 'param', nombre: ns[0], nombres: ns, cada: true } : ns.length ? { tipo: 'param', nombre: ns[0] } : null; };
+  const sinT = (x) => String(x == null ? '' : x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  /** La raíz de un nombre de parámetro sin grupo, corchetes ni número final, y su número (0 si no lleva). Pura. */
+  const raizRep = (nombre) => { let x = String(nombre == null ? '' : nombre); const i = x.lastIndexOf(' / '); if (i >= 0) x = x.slice(i + 3); x = x.replace(/\s*\[[^\]]*\]\s*$/, '');
+    const m = /^(.*?)(?:[\s_\-.#]*n\s*[°º.]\s*|[\s_\-.#]*)(\d{1,3})\s*$/i.exec(x), conN = !!(m && m[1].trim()); return { b: sinT(conN ? m[1] : x).replace(/[\s_\-.#]+/g, ' ').trim(), n: conN ? +m[2] : 0 }; };
+  /** Los repetidos de un parámetro en la lista P (él incluido), por número (sin número primero), hasta 6; fuera: los que no cupieron. Pura. */
+  const repetidosDe = (P, nombre) => { const r0 = raizRep(nombre); if (!r0.b) return { ns: [nombre], fuera: [] }; const est = (n) => /n\s*[°º.]\s*\d{1,3}\s*(\[[^\]]*\])?\s*$/i.test(n) ? 1 : 0,   /* primero la forma más común («ID Partida», «… 02»…) y después la otra («… N°01»…): así el 2.º de cada casilla suele ser el 02 */
+      ord = (a, b) => { const x = raizRep(a), y = raizRep(b); return est(a) - est(b) || (x.n || 1) - (y.n || 1) || (x.n ? 1 : 0) - (y.n ? 1 : 0) || a.localeCompare(b, 'es', { numeric: true }); };
+    let L = [...new Set(P.map(p => p.nombre).filter(n => raizRep(n).b === r0.b).concat([nombre]))].sort(ord), fuera = L.slice(MAXJ); L = L.slice(0, MAXJ);
+    if (fuera.includes(nombre)) { fuera = fuera.filter(n => n !== nombre).concat([L.pop()]).sort(ord); L = L.concat([nombre]).sort(ord); } return { ns: L, fuera }; };
   const mismo = (a, b) => !!a && !!b && a.tipo === b.tipo && (a.tipo === 'dim' ? a.dim === b.dim : a.nombre === b.nombre);
 
   const pesDe = (t) => Array.isArray(t.pestanas) ? t.pestanas : (t.pestanas ? [t.pestanas] : []);   /* las tablas guardadas antes traían un solo campo */
@@ -96,6 +109,7 @@ export function monta(V) {
     let P; try { P = await parametros(); } catch (e) { alert(e.message); return; }
     const t = crudo && t0 ? t0 : t0 ? JSON.parse(JSON.stringify(t0)) : { id: '', nombre: '', nota: '', pestanas: [], grupos: [], cantidades: [] }; t.pestanas = pesDe(t);   /* crudo: se vuelve de una prueba con el borrador tal como quedó */
     const w = acopla('editor', t.id ? 'Editar tabla' : 'Nueva tabla de planificación', '<div class="tped"><div class="filab" style="margin:0 0 4px"><button id="teVolver" title="Vuelve a las tablas guardadas">← Tablas guardadas</button></div><label>Nombre de la tabla</label><input id="teNom" value="' + esc(t.nombre) + '" placeholder="Metrado por módulo y partida">' +
+      '<p class="pista tprep">Los parámetros <b>repetidos</b> («ID Partida», «ID Partida 02», «ID Partida N°01»…) se juntan solos en una misma pestaña o nivel, hasta ' + MAXJ + ': el elemento sale en cada uno de sus valores (con dos partidas cuenta en las dos; en los subtotales y el total, una vez). Con <b>＋ Otro</b> juntas otro a mano, con <b>×</b> lo quitas y con <b>‹</b> lo adelantas: si dos casillas juntan repetidos, se emparejan por orden (el 1.º con el 1.º).</p>' +
       '<label>Pestañas por <span class="pista">(opcional, hasta 8 parámetros: cada uno es una fila de pestañas, p. ej. módulo, especialidad, partida…)</span></label><div id="tePes"></div><div class="filab"><button id="teMasP">+ Añadir parámetro de pestañas</button></div>' +
       '<label>Niveles de agrupación <span class="pista">(en orden: el primero es el más general)</span></label><div id="teGru"></div><div class="filab"><button id="teMasG">+ Añadir nivel</button></div>' +
       '<label>Columnas <span class="pista">(parámetros que no agrupan: los numéricos se suman —volumen, área, longitud…— y los de texto se muestran; el recuento de elementos sale siempre)</span></label><div id="teCan"></div><div class="filab"><button id="teMasC">+ Añadir columna</button></div>' +
@@ -103,9 +117,19 @@ export function monta(V) {
     w.querySelector('#teVolver').onclick = () => V.MODULOS.tablas();
     const elige = (ancla, alElegir, soloParam) => eligeParam(P, ancla, alElegir, soloParam);
     const ficha = (c) => '<span class="tpcampo" title="' + esc(nombreCampo(c)) + '">' + esc(nombreCampo(c)) + '</span>';
+    /* v0.36.24 · la casilla de una pestaña o un nivel: sus parámetros (repetidos juntos) con ‹ y ×, y ＋ Otro para juntar uno más */
+    const fichaJ = (c, sec, i) => { const ns = nombresDe(c); if (ns.length < 2) return ficha(c) + (c && c.tipo === 'param' ? '<button class="tpotro" data-otro="' + sec + '.' + i + '" title="Juntar otro parámetro repetido en esta casilla (hasta ' + MAXJ + ')">＋ Otro</button>' : '');
+      return '<span class="tpcampo tpjunta" title="' + esc(ns.length + ' parámetros juntos: el elemento sale en cada uno de sus valores\n' + ns.join('\n')) + '">' + ns.map((n, k) => '<span class="tpchip"><span>' + esc(n.replace(/^.*\/\s*/, '')) + '</span>' + (k ? '<button data-izq="' + sec + '.' + i + '.' + k + '" title="Adelantar (el orden empareja las casillas con repetidos)">‹</button>' : '') + '<button data-q1="' + sec + '.' + i + '.' + k + '" title="Quitar «' + esc(n) + '» de la casilla">×</button></span>').join('') + '</span>' +
+        (ns.length < MAXJ ? '<button class="tpotro" data-otro="' + sec + '.' + i + '" title="Juntar otro parámetro repetido en esta casilla (hasta ' + MAXJ + ')">＋ Otro</button>' : ''); };
+    const lista = (sec) => sec === 'p' ? t.pestanas : t.grupos;
+    /** Al elegir un parámetro para una pestaña o un nivel entran solos sus repetidos; el aviso dice cuáles y deja usar solo el elegido. */
+    const conRep = (c, sec, i) => { if (!c || c.tipo !== 'param') return c; const r = repetidosDe(P, c.nombre); if (r.ns.length < 2) return c; const m = w.querySelector('#teMsg');
+      m.innerHTML = 'Se juntaron ' + r.ns.length + ' parámetros repetidos: ' + esc(r.ns.map(n => n.replace(/^.*\/\s*/, '')).join(', ')) + '. El elemento sale en cada uno de sus valores.' + (r.fuera.length ? ' Caben ' + MAXJ + ': quedó fuera ' + esc(r.fuera.map(n => '«' + n.replace(/^.*\/\s*/, '') + '»').join(', ')) + '.' : '') + ' <button data-solo="' + sec + '.' + i + '">Usar solo «' + esc(c.nombre.replace(/^.*\/\s*/, '')) + '»</button>';
+      const b = m.querySelector('[data-solo]'); b.onclick = () => { const L = lista(sec); if (L[i]) L[i] = { tipo: 'param', nombre: c.nombre }; m.textContent = ''; pinta(); };
+      return campoN(r.ns); };
     const pinta = () => {
-      w.querySelector('#tePes').innerHTML = t.pestanas.map((c, i) => '<div class="tpfila"><i>' + (i + 1) + '</i>' + ficha(c) + '<button data-psube="' + i + '" title="Subir"' + (i ? '' : ' disabled') + '>↑</button><button data-qp="' + i + '" title="Quitar">✕</button></div>').join('') || '<div class="pista">Sin pestañas: la tabla sale en una sola hoja.</div>';
-      w.querySelector('#teGru').innerHTML = t.grupos.map((c, i) => '<div class="tpfila"><i>' + (i + 1) + '</i>' + ficha(c) + '<button data-sube="' + i + '" title="Subir"' + (i ? '' : ' disabled') + '>↑</button><button data-baja="' + i + '" title="Bajar"' + (i < t.grupos.length - 1 ? '' : ' disabled') + '>↓</button><button data-qg="' + i + '" title="Quitar">✕</button></div>').join('') || '<div class="pista">Añade al menos un nivel.</div>';
+      w.querySelector('#tePes').innerHTML = t.pestanas.map((c, i) => '<div class="tpfila"><i>' + (i + 1) + '</i>' + fichaJ(c, 'p', i) + '<button data-psube="' + i + '" title="Subir"' + (i ? '' : ' disabled') + '>↑</button><button data-qp="' + i + '" title="Quitar">✕</button></div>').join('') || '<div class="pista">Sin pestañas: la tabla sale en una sola hoja.</div>';
+      w.querySelector('#teGru').innerHTML = t.grupos.map((c, i) => '<div class="tpfila"><i>' + (i + 1) + '</i>' + fichaJ(c, 'g', i) + '<button data-sube="' + i + '" title="Subir"' + (i ? '' : ' disabled') + '>↑</button><button data-baja="' + i + '" title="Bajar"' + (i < t.grupos.length - 1 ? '' : ' disabled') + '>↓</button><button data-qg="' + i + '" title="Quitar">✕</button></div>').join('') || '<div class="pista">Añade al menos un nivel.</div>';
       w.querySelector('#teCan').innerHTML = t.cantidades.map((c, i) => '<div class="tpfila">' + ficha(c.campo) + '<input data-et="' + i + '" value="' + esc(c.etiqueta || '') + '" placeholder="Título de la columna" style="max-width:170px"><button data-qc="' + i + '" title="Quitar">✕</button></div>').join('') || '<div class="pista">Sin columnas propias: salen las automáticas (ID, Familia, Tipo, Área, Perímetro, Volumen, Longitud y Diámetro).</div>';
       w.querySelectorAll('[data-qp]').forEach(b => b.onclick = () => { t.pestanas.splice(+b.dataset.qp, 1); pinta(); });
       w.querySelectorAll('[data-psube]').forEach(b => b.onclick = () => { const i = +b.dataset.psube; [t.pestanas[i - 1], t.pestanas[i]] = [t.pestanas[i], t.pestanas[i - 1]]; pinta(); });
@@ -114,9 +138,14 @@ export function monta(V) {
       w.querySelectorAll('[data-qg]').forEach(b => b.onclick = () => { t.grupos.splice(+b.dataset.qg, 1); pinta(); });
       w.querySelectorAll('[data-qc]').forEach(b => b.onclick = () => { t.cantidades.splice(+b.dataset.qc, 1); pinta(); });
       w.querySelectorAll('[data-et]').forEach(i => i.oninput = () => { t.cantidades[+i.dataset.et].etiqueta = i.value; });
+      const lugar = (v) => { const x = String(v).split('.'); return { L: lista(x[0]), i: +x[1], k: +x[2] }; };
+      w.querySelectorAll('[data-q1]').forEach(b => b.onclick = () => { const x = lugar(b.dataset.q1), ns = nombresDe(x.L[x.i]).filter((n, k) => k !== x.k); x.L[x.i] = campoN(ns); pinta(); });
+      w.querySelectorAll('[data-izq]').forEach(b => b.onclick = () => { const x = lugar(b.dataset.izq), ns = nombresDe(x.L[x.i]).slice(); [ns[x.k - 1], ns[x.k]] = [ns[x.k], ns[x.k - 1]]; x.L[x.i] = campoN(ns); pinta(); });
+      w.querySelectorAll('[data-otro]').forEach(b => b.onclick = (e) => { const x = lugar(b.dataset.otro); elige(e.currentTarget, (c) => { const ns = nombresDe(x.L[x.i]); if (!c || c.tipo !== 'param' || ns.includes(c.nombre)) return; if (ns.length >= MAXJ) return alert('Caben ' + MAXJ + ' parámetros por casilla.'); x.L[x.i] = campoN(ns.concat([c.nombre])); pinta(); }, true); });
     };
-    w.querySelector('#teMasP').onclick = (e) => { if (t.pestanas.length >= 8) return alert('Hasta 8 parámetros de pestañas.'); elige(e.currentTarget, (c) => { if (!t.pestanas.some(g => mismo(g, c))) t.pestanas.push(c); pinta(); }); };
-    w.querySelector('#teMasG').onclick = (e) => { if (t.grupos.length >= 8) return alert('Hasta 8 niveles.'); elige(e.currentTarget, (c) => { if (!t.grupos.some(g => mismo(g, c))) t.grupos.push(c); pinta(); }); };
+    const yaEsta = (L, c) => L.some(g => mismo(g, c) || (c.tipo === 'param' && nombresDe(g).includes(c.nombre)));
+    w.querySelector('#teMasP').onclick = (e) => { if (t.pestanas.length >= 8) return alert('Hasta 8 parámetros de pestañas.'); elige(e.currentTarget, (c) => { if (!yaEsta(t.pestanas, c)) t.pestanas.push(conRep(c, 'p', t.pestanas.length)); pinta(); }); };
+    w.querySelector('#teMasG').onclick = (e) => { if (t.grupos.length >= 8) return alert('Hasta 8 niveles.'); elige(e.currentTarget, (c) => { if (!yaEsta(t.grupos, c)) t.grupos.push(conRep(c, 'g', t.grupos.length)); pinta(); }); };
     w.querySelector('#teMasC').onclick = (e) => { if (t.cantidades.length >= 12) return alert('Hasta 12 columnas.'); elige(e.currentTarget, (c) => { t.cantidades.push({ campo: c, etiqueta: corto(c) }); pinta(); }, true); };
     const lee = () => { t.nombre = w.querySelector('#teNom').value.trim(); if (!t.grupos.length) { w.querySelector('#teMsg').textContent = 'Añade al menos un nivel de agrupación.'; return false; } return true; };
     w.querySelector('#teProbar').onclick = () => { if (lee()) abre(Object.assign({}, t, { nombre: t.nombre || 'Tabla sin guardar' }), { desde: 'editor', borrador: t }); };
@@ -153,7 +182,7 @@ export function monta(V) {
         let L; try { if (!T.sec || T.vidSec !== V.VID) { T.sec = (await api('/api/modelos/' + PID + '/' + V.VID + '/tabla-planificacion-sectores')).parametros || []; T.vidSec = V.VID; } L = T.sec; } catch (e) { d.querySelector('.lista').innerHTML = '<div class="o tpmal">' + esc(e.message) + '</div>'; return; }
         if (!document.body.contains(d)) return;
         d.querySelector('.lista').innerHTML = (act ? '<div class="o" data-quita="1">✕ Quitar el reparto por ' + esc(corto(act)) + '</div>' : '') + (L.map((x, i) => '<div class="o tpsec" data-i="' + i + '" title="' + esc(x.nombre) + '"><b>' + esc(x.nombre) + '</b><br><span class="pista">' + num(x.valores) + ' valor(es) · ' + num(x.elementos) + ' elementos' + (x.por === 'valor' ? ' · detectado por sus valores' : '') + (x.ejemplos.length ? ' · ' + esc(x.ejemplos.join(', ')) : '') + '</span></div>').join('') || '<div class="o pista">Este modelo no tiene parámetros cuyo nombre o cuyos valores digan sector, zona, bloque o ambiente.</div>');
-        const reabre = (pes) => { cierra(); const t2 = Object.assign({}, t, { pestanas: pes }); if (o.borrador && !t.__auto) o.borrador.pestanas = pes.map(c => ({ tipo: c.tipo, nombre: c.nombre, dim: c.dim })); abre(t2, o); };
+        const reabre = (pes) => { cierra(); const t2 = Object.assign({}, t, { pestanas: pes }); if (o.borrador && !t.__auto) o.borrador.pestanas = pes.map(c => Object.assign({ tipo: c.tipo, nombre: c.nombre, dim: c.dim }, c.nombres && c.nombres.length > 1 ? { nombres: c.nombres, cada: c.cada === true } : {})); abre(t2, o); };
         d.querySelectorAll('[data-quita]').forEach(x => x.onclick = () => reabre(PES0.filter(c => !c.__sector)));
         d.querySelectorAll('.tpsec').forEach(x => x.onclick = () => { const c = { tipo: 'param', nombre: L[+x.dataset.i].nombre, __sector: true }; reabre([c].concat(PES0.filter(g => !g.__sector && !mismo(g, c))).slice(0, 8)); });
       };
@@ -165,7 +194,7 @@ export function monta(V) {
       d.innerHTML = '<div class="g">¿Cómo entra el parámetro en la tabla?</div><div class="lista"><div class="o tpsec" data-como="nivel"><b>Como nivel de agrupación</b><br><span class="pista">Agrupa las filas, igual que Categoría, Familia o Tipo. Se añade debajo del último nivel.</span></div><div class="o tpsec" data-como="columna"><b>Como una columna más</b><br><span class="pista">No agrupa, igual que Área o Perímetro. Si es un número se suma; si es un texto se muestra.</span></div></div>'; document.body.appendChild(d);
       const cierra = () => { d.remove(); document.removeEventListener('mousedown', fuera); }, fuera = (e) => { if (!d.contains(e.target) && e.target !== b) cierra(); }; setTimeout(() => document.addEventListener('mousedown', fuera), 0);
       d.querySelectorAll('[data-como]').forEach(x => x.onclick = async () => { const como = x.dataset.como; cierra(); let P; try { P = await parametros(); } catch (e) { alert(e.message); return; }
-        if (como === 'nivel') { if (t.grupos.length >= 8) return alert('Hasta 8 niveles.'); eligeParam(P, b, (c) => { if (t.grupos.some(g => mismo(g, c))) return alert('Ese parámetro ya es un nivel de la tabla.'); conCambio(t2 => t2.grupos.push(c)); }); }
+        if (como === 'nivel') { if (t.grupos.length >= 8) return alert('Hasta 8 niveles.'); eligeParam(P, b, (c) => { if (t.grupos.some(g => mismo(g, c) || (c.tipo === 'param' && nombresDe(g).includes(c.nombre)))) return alert('Ese parámetro ya es un nivel de la tabla.'); conCambio(t2 => t2.grupos.push(c.tipo === 'param' ? campoN(repetidosDe(P, c.nombre).ns) : c)); }); }   /* v0.36.24: con sus repetidos (se quitan en «Volver a los parámetros») */
         else { if (t.cantidades.length >= 12) return alert('Hasta 12 columnas.'); eligeParam(P, b, (c) => { if (t.cantidades.some(q => mismo(q.campo, c))) return alert('Ese parámetro ya es una columna de la tabla.'); conCambio(t2 => t2.cantidades.push({ campo: c, etiqueta: corto(c) })); }, true); } });
     };
     const vuelve = () => { if (o.desde === 'editor' && o.borrador) edita(o.borrador, true); else V.MODULOS.tablas(); };
@@ -195,6 +224,9 @@ export function monta(V) {
     if (!R || !Array.isArray(R.hojas)) { pie.innerHTML = '<span class="tpmal">El servidor no devolvió la tabla.</span>'; return; }
     if (!R.total) { pie.innerHTML = '<span class="tpmal">El índice de este modelo no tiene elementos: no hay nada que agrupar.</span>'; return; }
     const AU = R.auto && Array.isArray(R.auto.cols) ? R.auto : { cols: [], unidades: [], hay: [] }, NA = AU.cols.length, iDia = NA - 1;
+    /* v0.36.24 · los elementos que están en varias hojas (casillas con repetidos) y sus medidas: los subtotales y el total los cuentan una sola vez */
+    const DUP = new Map(); if (R.dup && Array.isArray(R.dup.e)) R.dup.e.forEach((e, i) => DUP.set(e, (R.dup.m || [])[i] || []));
+    const extras = (hs) => { const c = new Map(); let r = 0; if (!DUP.size) return { r, c }; for (const h of hs) if (h.d) for (const e of h.d) { const k = (c.get(e) || 0) + 1; c.set(e, k); if (k > 1) r++; } return { r, c }; };
     const junta = (x, h) => { /* familia, tipo y medidas automáticas de un nodo, a partir de sus hojas */
       if (x.f === undefined) { x.m = h.m || ''; x.f = h.f || ''; x.tp = h.tp || ''; x.qv = (h.qv || []).slice(); } else { if (x.m !== (h.m || '')) x.m = VARIOS; if (x.f !== (h.f || '')) x.f = VARIOS; if (x.tp !== (h.tp || '')) x.tp = VARIOS; for (let j = 0; j < nq; j++) { const v = (h.qv || [])[j] || ''; if (!v) continue; if (!x.qv[j]) x.qv[j] = v; else if (x.qv[j] !== v) x.qv[j] = VARIOS; } }
       for (let j = 0; j < NA; j++) { const v = (h.a || [])[j] || 0, n = (h.an || [])[j] || 0; if (!n) continue; if (j !== iDia) { x.a[j] += v; x.an[j] += n; } else if (n < 0 || x.an[j] < 0) { x.an[j] = -1; x.a[j] = 0; } else if (x.an[j] === 0) { x.a[j] = v; x.an[j] = n; } else if (Math.abs(x.a[j] - v) > 1e-9) { x.an[j] = -1; x.a[j] = 0; } else x.an[j] += n; } };
@@ -220,13 +252,16 @@ export function monta(V) {
     const armaQuita = () => { quitaDe = new Map(); const es = t.excluye.filter(r => r.e); if (!es.length) return; const porE = new Map(es.map(r => [r.e, r])); for (const h of R.hojas) for (const e of h.es) { const r = porE.get(e); if (r) { if (!quitaDe.has(h)) quitaDe.set(h, []); quitaDe.get(h).push(r); } } };
     const efectiva = (h) => { if (!quitaDe) armaQuita(); const rs = quitaDe.get(h); if (!rs) return h; const fuera = new Set(rs.map(r => r.e)), a = h.a.slice(), an = h.an.slice(), q = h.q.slice();
       for (const r of rs) { const f = r.f; if (!f) continue; for (let j = 0; j < NA; j++) if (j !== iDia && f.a[j] != null) { a[j] -= f.a[j]; an[j]--; } for (let j = 0; j < nq; j++) if (!QT[j] && f.q[j] != null) q[j] -= f.q[j]; }
-      return Object.assign({}, h, { n: h.n - rs.length, a, an, q, es: h.es.filter(e => !fuera.has(e)) }); };
+      return Object.assign({}, h, { n: h.n - rs.length, a, an, q, es: h.es.filter(e => !fuera.has(e)), d: h.d ? h.d.filter(e => !fuera.has(e)) : h.d }); };
     const arbolDe = (pes) => {
       const raiz = { hijos: new Map(), n: 0, q: new Array(nq).fill(0), es: [], hojas: [], a: new Array(NA).fill(0), an: new Array(NA).fill(0) };
       for (let h of R.hojas) {
         if (!pasa(h, nP)) continue; const ks = h.k.slice(nP); if (!pasaF(h) || !pasaQ(ks)) continue; if (excluida(ks, h)) continue; h = efectiva(h); if (h.n <= 0) continue; let nodo = raiz; nodo.n += h.n; for (let j = 0; j < nq; j++) nodo.q[j] += h.q[j]; junta(raiz, h); raiz.hojas.push(h);
         ks.forEach((k, i) => { let x = nodo.hijos.get(k); if (!x) { x = { k, nivel: i, ruta: ks.slice(0, i + 1).join('\u0001'), hijos: new Map(), n: 0, q: new Array(nq).fill(0), hojas: [], a: new Array(NA).fill(0), an: new Array(NA).fill(0) }; nodo.hijos.set(k, x); } x.n += h.n; for (let j = 0; j < nq; j++) x.q[j] += h.q[j]; junta(x, h); x.hojas.push(h); nodo = x; });
       }
+      if (DUP.size) { const corrige = (x) => { const { r, c } = extras(x.hojas); if (r) { x.n -= r; for (const [e, k] of c) { if (k < 2) continue; const m = DUP.get(e) || [], v = k - 1;
+          for (let j = 0; j < NA; j++) if (j !== iDia && m[j] != null && x.an[j] > 0) { x.a[j] -= v * m[j]; x.an[j] -= v; } for (let j = 0; j < nq; j++) if (!QT[j] && m[NA + j] != null) x.q[j] -= v * m[NA + j]; } }
+        for (const y of x.hijos.values()) corrige(y); }; corrige(raiz); }   /* v0.36.24: el elemento con varias partidas cuenta una vez en cada subtotal que las reúne y en el total */
       return raiz;
     };
     const orden = (m) => [...m.values()].sort((a, b) => String(a.k).localeCompare(String(b.k), 'es', { numeric: true }));
@@ -269,7 +304,7 @@ export function monta(V) {
       w.querySelector('#tvTabla').innerHTML = '<tr><th>Nivel de la tabla</th><th>Modelo</th><th>' + esc(t.grupos.map(corto).join(' › ')) + '</th><th>ID del elemento</th><th>Familia</th><th>Tipo</th><th>Elementos</th>' + AU.cols.map((c, j) => '<th' + (AU.hay[j] ? '' : ' title="Este modelo no tiene un parámetro con ese nombre"') + '>' + esc(titAuto(j)) + '</th>').join('') + t.cantidades.map((c, j) => '<th title="' + esc(nombreCampo(c.campo)) + (QT[j] ? ' · columna de texto: no se suma' : '') + '">' + esc(c.etiqueta || corto(c.campo)) + ' <span class="tpquita" data-qcol="' + j + '" title="Quitar esta columna de la tabla">✕</span></th><th>Unidad</th>').join('') + '</tr>' + filas +
         '<tr class="tptotal clic' + (S.sel === TOTAL ? ' sel' : '') + '" data-total="1" title="Clic: aísla en el modelo todo lo que suma este total"><td></td><td></td><td>Total' + (conP && etPes() ? ' · ' + esc(etPes()) : '') + ([S.mod, S.cat, S.fam, S.q.trim()].filter(Boolean).length ? ' · filtrado por ' + esc([S.mod, S.cat, S.fam, S.q.trim()].filter(Boolean).map(x => '«' + x + '»').join(' + ')) : '') + '</td><td></td><td></td><td></td><td class="num">' + num(A.n) + '</td>' + celAuto(A) + celQ(A) + '</tr>';
       let hp = ''; const filasPes = [];
-      const cuenta = (j) => { const m = new Map(); for (const h of R.hojas) if (pasaPes(h, j)) m.set(h.k[j], (m.get(h.k[j]) || 0) + h.n); return m; };
+      const cuenta = (j) => { const m = new Map(), g = new Map(); for (const h of R.hojas) if (pasaPes(h, j)) { m.set(h.k[j], (m.get(h.k[j]) || 0) + h.n); if (h.d) { if (!g.has(h.k[j])) g.set(h.k[j], []); g.get(h.k[j]).push(h); } } for (const [k, hs] of g) m.set(k, m.get(k) - extras(hs).r); return m; };
       for (let j = 0; j < nP; j++) {
         const vs = valoresFila(j); if (S.pes[j] !== TODOS && !vs.includes(S.pes[j])) S.pes[j] = TODOS; filasPes.push(vs);
         const rot = '<span class="pista tppest" title="' + esc(nombreCampo(PES[j])) + '">' + esc(corto(PES[j])) + '</span>';
@@ -355,7 +390,7 @@ export function monta(V) {
           d.querySelectorAll('[data-i]').forEach(x => x.onclick = () => { t.excluye.splice(+x.dataset.i, 1); cambio(); lista(); }); d.querySelector('[data-todo]').onclick = () => { t.excluye.length = 0; cambio(); cierra(); }; };
         lista(); };
       pintaExc(); }
-    { const selM = w.querySelector('#tvMod'), selC = w.querySelector('#tvCat'), selF = w.querySelector('#tvFam'), cuenta = (campo, solo) => { const m = new Map(); for (const h of R.hojas) { if (campo !== 'm' && S.mod && (h.m || '') !== S.mod) continue; if (solo && (h.c || '') !== S.cat) continue; if (t.excluye.length && excluida(h.k.slice(nP), h)) continue; const k = h[campo] || ''; m.set(k, (m.get(k) || 0) + h.n); } return [...m.entries()].sort((a, b) => ordenTxt(a[0], b[0])); };
+    { const selM = w.querySelector('#tvMod'), selC = w.querySelector('#tvCat'), selF = w.querySelector('#tvFam'), cuenta = (campo, solo) => { const m = new Map(), g = new Map(); for (const h of R.hojas) { if (campo !== 'm' && S.mod && (h.m || '') !== S.mod) continue; if (solo && (h.c || '') !== S.cat) continue; if (t.excluye.length && excluida(h.k.slice(nP), h)) continue; const k = h[campo] || ''; m.set(k, (m.get(k) || 0) + h.n); if (h.d) { if (!g.has(k)) g.set(k, []); g.get(k).push(h); } } for (const [k, hs] of g) m.set(k, m.get(k) - extras(hs).r); return [...m.entries()].sort((a, b) => ordenTxt(a[0], b[0])); };
       const llena = (sel, lista, val, todas) => { if (val && !lista.some(x => x[0] === val)) lista = lista.concat([[val, 0]]);   /* lo elegido sigue a la vista aunque ya no quede nada */ sel.innerHTML = '<option value="">' + todas + ' (' + num(lista.length) + ')</option>' + lista.map(([k, n]) => '<option value="' + esc(k || '\u0005') + '"' + (k === val && val ? ' selected' : '') + '>' + esc(k || '(sin valor)') + ' · ' + num(n) + '</option>').join(''); sel.disabled = false; };
       pintaFil0 = () => pintaFil(); const pintaFil = () => { llena(selM, cuenta('m', false), S.mod, 'Todos'); llena(selC, cuenta('c', false), S.cat, 'Todas'); llena(selF, cuenta('f', !!S.cat), S.fam, 'Todas'); };
       selM.onchange = () => { S.mod = selM.value === '\u0005' ? '' : selM.value; S.cat = ''; S.fam = ''; S.sel = null; pintaFil(); A = arbolDe(); pinta(); };
