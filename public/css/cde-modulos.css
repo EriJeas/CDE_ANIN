@@ -1,0 +1,163 @@
+/*
+ * TABLAS DE PLANIFICACION y LOOKAHEAD 4D · estilos de las pantallas traidas del CDE (v1.479; CDE v0.36.24).
+ * Las reglas .la* y las cuatro nuevas .tp* son las de public/css/visor.css del CDE, tal cual, acotadas a las ventanas de estos modulos.
+ * Arriba, los colores del CDE dichos con los del tema del visor. La ventana, los botones y los campos los pone tablas-plan.js.
+ */
+:is(#tpVentana, .tpFlota, .selparam) {
+  --borde: var(--linea-s, #293645); --er-or: var(--acento, #38C6E0); --er-orc: var(--acento, #38C6E0); --er-tx: var(--texto, #E8EEF5); --er-gr: var(--tenue, #8FA2B6);
+  --er-f: inherit; --er-bd: var(--linea-s, #293645); --anin: #1f7f97; --anin2: #2a95ae; --aninr: #df0b19; --ambar: #E8A33D; --rojo: #F0837A;
+  --v-flota: var(--panel, #111922); --v-hover: rgba(56, 198, 224, .10); --v-hundido2: var(--fondo, #0B1118); --v-linea2: var(--linea, #1D2833); --v-sombra: 0 18px 48px rgba(2, 7, 12, .55); --v-sup2: var(--alto, #17212C);
+}
+:is(#tpVentana,.tpFlota,.selparam) .lapes { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--borde); }
+:is(#tpVentana,.tpFlota,.selparam) .lapes button { border-radius: 3px 3px 0 0; border-bottom: 2px solid transparent; opacity: .75; font-size: 12px; padding: 4px 9px; white-space: nowrap; }
+:is(#tpVentana,.tpFlota,.selparam) .lapes button.activa { opacity: 1; border-bottom-color: var(--aninr); color: var(--er-orc); font-weight: 600; }
+:is(#tpVentana,.tpFlota,.selparam) .la .tpcuerpo { padding: 6px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla tr.lasem td { background: var(--v-sup2); font-weight: 600; color: var(--er-orc); position: sticky; top: 26px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla tr.lasec td { padding-left: 10px; font-weight: 600; color: var(--er-gr); font-size: 11.5px; }
+:is(#tpVentana,.tpFlota,.selparam) .lachip { display: inline-block; padding: 0 8px; border-radius: 9px; color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; line-height: 17px; }
+:is(#tpVentana,.tpFlota,.selparam) .laprot { padding: 0 8px; font-size: 11.5px; min-width: 30px; }
+:is(#tpVentana,.tpFlota,.selparam) .labarra { position: relative; display: inline-block; vertical-align: middle; width: 100%; min-width: 90px; height: 10px; background: color-mix(in srgb, var(--er-gr) 16%, transparent); border-radius: 3px; overflow: hidden; }
+:is(#tpVentana,.tpFlota,.selparam) .labarra i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+:is(#tpVentana,.tpFlota,.selparam) .labarra u { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #e24b4a; }
+:is(#tpVentana,.tpFlota,.selparam) .la td .labarra { max-width: 300px; }
+:is(#tpVentana,.tpFlota,.selparam) .la td:last-child .labarra { width: calc(100% - 46px); }
+:is(#tpVentana,.tpFlota,.selparam) .latiempo { margin-top: 6px; align-items: center; }
+:is(#tpVentana,.tpFlota,.selparam) .latiempo input[type=range] { flex: 1; min-width: 120px; }
+:is(#tpVentana,.tpFlota,.selparam) .laley { font-size: 11px; color: var(--er-gr); white-space: nowrap; }
+:is(#tpVentana,.tpFlota,.selparam) .laley i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin: 0 3px 0 8px; }
+:is(#tpVentana,.tpFlota,.selparam) .lakpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px; }
+:is(#tpVentana,.tpFlota,.selparam) .lakpis div { border: 1px solid var(--borde); border-radius: 4px; padding: 8px 10px; }
+:is(#tpVentana,.tpFlota,.selparam) .lakpis b { display: block; font-size: 20px; color: var(--er-orc); }
+:is(#tpVentana,.tpFlota,.selparam) .lakpis span { font-size: 11.5px; color: var(--er-gr); }
+:is(#tpVentana,.tpFlota,.selparam) .lacurva { position: relative; border: 1px solid var(--borde); border-radius: 4px; padding: 8px 10px 2px; margin-bottom: 10px; color: var(--er-gr); }
+:is(#tpVentana,.tpFlota,.selparam) .lacurva svg { width: 100%; height: 190px; display: block; }
+:is(#tpVentana,.tpFlota,.selparam) .lacurva .agr { position: absolute; right: 6px; top: 6px; padding: 0 7px; }
+:is(#tpVentana,.tpFlota,.selparam) .lacurva.grande svg { height: 460px; }
+:is(#tpVentana,.tpFlota,.selparam) .lacampos .tpfila { margin: 4px 0; }
+:is(#tpVentana,.tpFlota,.selparam) .la input[type=date] { font-size: 12px; padding: 2px 6px; max-width: 150px; }
+:is(#tpVentana,.tpFlota,.selparam) .lanum { color: var(--er-orc); font-size: 11px; white-space: nowrap; cursor: help; }
+:is(#tpVentana,.tpFlota,.selparam) .laest { margin: 0 0 6px; }
+:is(#tpVentana,.tpFlota,.selparam) .laest button { font-size: 11.5px; padding: 2px 9px; }
+:is(#tpVentana,.tpFlota,.selparam) .laest button i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+:is(#tpVentana,.tpFlota,.selparam) .laest button.activo { border-color: var(--er-or); background: color-mix(in srgb, var(--er-or) 22%, transparent); font-weight: 600; }
+:is(#tpVentana,.tpFlota,.selparam) .larc { color: #e24b4a; }
+:is(#tpVentana,.tpFlota,.selparam) .lames.otra { color: var(--er-gr, #8a99a8); }
+:is(#tpVentana,.tpFlota,.selparam) a.lames.otra.sel { color: #06121c; }
+:is(#tpVentana,.tpFlota,.selparam) a.laprot { text-decoration: none; display: inline-block; }
+:is(#tpVentana,.tpFlota,.selparam) a.lames { cursor: pointer; text-decoration: underline dotted; padding: 1px 5px; border-radius: 4px; }
+:is(#tpVentana,.tpFlota,.selparam) a.lames:hover, :is(#tpVentana,.tpFlota,.selparam) a.lames.sel { background: #5aa9e6; color: #06121c; text-decoration: none; }
+:is(#tpVentana,.tpFlota,.selparam) .lames.menos { color: #e24b4a; }
+:is(#tpVentana,.tpFlota,.selparam) .lames.mas { color: #3fa34d; }
+:is(#tpVentana,.tpFlota,.selparam) a.lames.menos.sel, :is(#tpVentana,.tpFlota,.selparam) a.lames.mas.sel { color: #06121c; }
+:is(#tpVentana,.tpFlota,.selparam) .lacom { float: right; display: inline-flex; gap: 6px; }
+:is(#tpVentana,.tpFlota,.selparam) .lacom button { font-size: 11px; padding: 2px 8px; }
+:is(#tpVentana,.tpFlota,.selparam) .lamasc { border: 1px solid var(--er-bd, #2a4258); border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+:is(#tpVentana,.tpFlota,.selparam) .lamasc .filab { align-items: center; margin: 6px 0; }
+:is(#tpVentana,.tpFlota,.selparam) .lafotos { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+:is(#tpVentana,.tpFlota,.selparam) .lafgr { flex: 1; min-height: 120px; display: flex; align-items: center; justify-content: center; background: #0b141c; border-radius: 4px; overflow: hidden; }
+:is(#tpVentana,.tpFlota,.selparam) .lafgr img { max-width: 100%; max-height: 100%; object-fit: contain; }
+:is(#tpVentana,.tpFlota,.selparam) .laftir { display: flex; gap: 4px; overflow-x: auto; margin-top: 4px; }
+:is(#tpVentana,.tpFlota,.selparam) .laftir img { height: 46px; width: 62px; object-fit: cover; border: 2px solid transparent; border-radius: 3px; cursor: pointer; }
+:is(#tpVentana,.tpFlota,.selparam) .laftir img.sel { border-color: #5aa9e6; }
+:is(#tpVentana,.tpFlota,.selparam) .lafotos label.boton { cursor: pointer; padding: 4px 10px; border: 1px solid var(--er-bd, #2a4258); border-radius: 4px; }
+:is(#tpVentana,.tpFlota,.selparam) .lalin { align-items: center; margin-top: 4px; }
+:is(#tpVentana,.tpFlota,.selparam) .lalin b { min-width: 72px; font-size: 12px; color: var(--er-gr); }
+:is(#tpVentana,.tpFlota,.selparam) .lalin.activa b { color: inherit; text-decoration: underline; }
+:is(#tpVentana,.tpFlota,.selparam) .lalin input[type=range] { flex: 1; min-width: 100px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla tr.lasem.lapas td { color: var(--er-gr); }
+:is(#tpVentana,.tpFlota,.selparam) .lalerta { border: 1px solid var(--borde); border-left: 4px solid; border-radius: 4px; margin-bottom: 8px; }
+:is(#tpVentana,.tpFlota,.selparam) .lalcab { padding: 8px 10px; cursor: pointer; }
+:is(#tpVentana,.tpFlota,.selparam) .lalcab:hover { background: var(--v-hover); }
+:is(#tpVentana,.tpFlota,.selparam) .lalcab .pista { margin-top: 4px; line-height: 1.5; }
+:is(#tpVentana,.tpFlota,.selparam) .lalerta .tptabla { margin: 0 0 4px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla th { background: var(--v-hundido2); color: var(--er-orc); box-shadow: inset 0 -2px 0 var(--er-or); }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla tr.lasem td { background: var(--anin); color: #fff; font-weight: 400; padding: 7px 10px; border-bottom: 0; border-top: 6px solid var(--v-flota); position: sticky; top: 26px; z-index: 1; }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla tr.lasem td > span { margin-right: 12px; vertical-align: middle; }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla .lasemn { font-size: 13.5px; font-weight: 700; letter-spacing: .01em; }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla .lasemf { font-size: 12.5px; opacity: .92; }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla .lasemc { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 9px; border-radius: 10px; background: rgba(255, 255, 255, .18); }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla .lasemc.corte { background: #f0b640; color: #1d1400; }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla .lasemx { font-size: 11.5px; opacity: .85; }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla tr.lasem.clic:hover td { background: var(--anin2); }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla tr.lasem.sel td { background: var(--er-or); color: #fff; box-shadow: inset 5px 0 0 #f0b640; }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla tr.lasec td { background: color-mix(in srgb, var(--er-or) 13%, var(--v-flota)); color: var(--er-orc); font-weight: 700; font-size: 12px; letter-spacing: .02em; padding: 5px 10px 5px 12px; box-shadow: inset 4px 0 0 var(--er-or); border-bottom: 1px solid color-mix(in srgb, var(--er-or) 30%, transparent); }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla .lasecx { margin-left: 10px; font-weight: 400; font-size: 11px; color: var(--er-gr); letter-spacing: 0; }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla tr.lasec.clic:hover td { background: color-mix(in srgb, var(--er-or) 22%, var(--v-flota)); }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla tr.lasec.sel td { background: color-mix(in srgb, var(--er-or) 32%, var(--v-flota)); box-shadow: inset 6px 0 0 #f0b640; }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla tr.lasem.lapas td { color: #fff; background: color-mix(in srgb, var(--anin) 70%, #5d6b7c); }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla tr.lasem.lapas.clic:hover td { background: color-mix(in srgb, var(--anin2) 70%, #5d6b7c); }
+:is(#tpVentana,.tpFlota,.selparam) .la .tptabla tr.lasem.lapas.sel td { background: var(--er-or); }
+:is(#tpVentana,.tpFlota,.selparam) .la .lacampo { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 30px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lachip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px 2px 8px; border-radius: 12px; background: color-mix(in srgb, var(--er-or) 14%, var(--v-flota)); border: 1px solid color-mix(in srgb, var(--er-or) 35%, transparent); font-size: 12px; max-width: 100%; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lachip b { color: var(--er-or); font-size: 11px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lachip .lachipx { border: 0; background: transparent; color: var(--er-gr); padding: 0 5px; min-width: 0; height: 20px; line-height: 1; font-size: 14px; cursor: pointer; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lachip .lachipx:hover { color: var(--aninr, #c8102e); }
+:is(#tpVentana,.tpFlota,.selparam) .la .lacampos select.lamasc1 { flex: 0 0 auto; width: 172px; font-size: 12px; padding: 5px 6px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lamuestra { margin: -1px 0 7px 176px; font-size: 11.5px; line-height: 1.4; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lamuestra .mono { font-size: 11.5px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .latipos { flex-wrap: wrap; margin: 4px 0 8px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .latipos button { flex: 0 0 auto; font-size: 12px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .latipos button.activo { border-color: var(--er-or); color: var(--er-or); }
+:is(#tpVentana,.tpFlota,.selparam) .la .latipo { margin: 0 0 16px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .latipo h4 { margin: 0 0 6px; padding: 6px 10px; font-family: var(--er-f); font-size: 13.5px; border-left: 3px solid var(--er-or); background: color-mix(in srgb, var(--er-or) 12%, transparent); cursor: pointer; }
+:is(#tpVentana,.tpFlota,.selparam) .la .latipo h4 span { margin-left: 10px; font-weight: 400; font-size: 12px; opacity: .85; }
+:is(#tpVentana,.tpFlota,.selparam) .la .latipo h4.sel { outline: 1px solid var(--er-or); }
+:is(#tpVentana,.tpFlota,.selparam) .la .lamodo { margin: 2px 0 8px; padding: 6px 10px; border-left: 3px solid var(--er-or); background: color-mix(in srgb, var(--er-or) 12%, transparent); font-weight: 600; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lamuestra .lanof { font-size: 11px; padding: 1px 8px; margin-left: 4px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lacampos .lachip select.lamasc1 { width: auto; min-width: 0; font-size: 11px; padding: 1px 2px; height: 20px; border-radius: 9px; margin-left: 2px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lacampos .lachip { color: var(--er-tx); }
+:is(#tpVentana,.tpFlota,.selparam) .la .latipo .lanota { margin: -2px 0 6px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lamodo span { font-weight: 400; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lacorte { margin: 2px 0 8px; padding: 5px 10px; border-left: 3px solid var(--aninr, #c8102e); background: color-mix(in srgb, var(--aninr, #c8102e) 10%, transparent); }
+:is(#tpVentana,.tpFlota,.selparam) .la .lacorte button { margin-left: 6px; font-size: 12px; padding: 2px 10px; }
+:is(#tpVentana,.tpFlota,.selparam) .la #laRec { flex: 0 0 auto; width: auto; max-width: 300px; font-size: 12px; padding: 3px 6px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .laseg { margin: 0 34px 4px 0; flex-wrap: wrap; }
+:is(#tpVentana,.tpFlota,.selparam) .la .laseg button { flex: 0 0 auto; font-size: 12px; padding: 3px 10px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .laseg button.activo { border-color: var(--er-or); color: var(--er-or); }
+:is(#tpVentana,.tpFlota,.selparam) .la .lajmodo { margin: 2px 0 8px; flex-wrap: wrap; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lajmodo button { flex: 0 0 auto; font-size: 12px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lajmodo button.activo { border-color: var(--er-or); color: var(--er-or); }
+:is(#tpVentana,.tpFlota,.selparam) .la .lajuegos { overflow-x: auto; margin: 4px 0 6px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lajuegos table { min-width: 900px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lajuegos td { vertical-align: top; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lajuegos .lachip { display: inline-flex; align-items: center; gap: 3px; margin: 1px 3px 2px 0; padding: 1px 4px 1px 8px; border: 1px solid var(--borde); border-radius: 10px; font-size: 11.5px; color: var(--er-tx); background: transparent; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lajuegos .lachip select.lamasc1 { width: auto; min-width: 0; font-size: 11px; padding: 1px 2px; height: 20px; border-radius: 9px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lajuegos .lachipx { border: 0; background: transparent; padding: 0 4px; cursor: pointer; color: inherit; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lajuegos .lajmas { font-size: 12px; padding: 0 7px; line-height: 18px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lajuegos tr.laincompleto td:first-child { border-left: 3px solid var(--er-or); }
+:is(#tpVentana,.tpFlota,.selparam) .la .lajtit { margin: 12px 0 2px; font-family: var(--er-f); font-size: 13.5px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lamgrid { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lamgrid .lampart { flex: 1 1 320px; min-width: 280px; width: auto; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lamgrid .lajuegos { flex: 2 1 420px; margin: 0; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lamgrid .lajuegos table { min-width: 0; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lammat th, :is(#tpVentana,.tpFlota,.selparam) .la .lammat td { text-align: center; white-space: nowrap; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lammat td:first-child { text-align: left; font-weight: 600; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lammat .lamsi { font-weight: 700; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lammat tr.lamplan td:first-child { border-left: 3px solid #5aa9e6; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lammat tr.lamreal td:first-child { border-left: 3px solid #3fa34d; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lammat tr.lamplan .lamsi { color: #5aa9e6; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lammat tr.lamreal .lamsi { color: #3fa34d; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lammat .lamsep { width: 14px; min-width: 14px; border: 0; background: transparent; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lamdos { display: flex; gap: 14px; flex-wrap: wrap; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lamres { flex: 1 1 100%; min-width: 300px; overflow-x: auto; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lamres h5 { margin: 4px 0; font-family: var(--er-f); font-size: 12.5px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lamres.activa h5 { color: var(--er-or); }
+:is(#tpVentana,.tpFlota,.selparam) .la th.lamact, :is(#tpVentana,.tpFlota,.selparam) .la td.lamact { background: color-mix(in srgb, var(--er-or) 12%, transparent); }
+:is(#tpVentana,.tpFlota,.selparam) .la .lamdet { margin-top: 10px; }
+:is(#tpVentana,.tpFlota,.selparam) .la select.lamrel { font-size: 12px; padding: 2px 4px; max-width: 260px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .laind { margin: 4px 0 8px; padding: 6px 10px; border-left: 3px solid #5aa9e6; background: color-mix(in srgb, #5aa9e6 10%, transparent); }
+:is(#tpVentana,.tpFlota,.selparam) .la .lamxuso { margin: 2px 0 6px; padding: 4px 10px; border-left: 3px solid #5aa9e6; background: color-mix(in srgb, #5aa9e6 10%, transparent); }
+:is(#tpVentana,.tpFlota,.selparam) .la .labus { margin: 2px 0 8px; flex-wrap: wrap; align-items: center; }
+:is(#tpVentana,.tpFlota,.selparam) .la .labus input[type="search"] { flex: 1 1 320px; max-width: 520px; font-size: 12.5px; padding: 5px 8px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .labus select { flex: 0 0 auto; width: auto; font-size: 12px; padding: 4px 6px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .labus button { flex: 0 0 auto; font-size: 12px; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lacuadre { margin: 0 0 10px; padding: 6px 10px; border-left: 3px solid #5aa9e6; background: color-mix(in srgb, #5aa9e6 8%, transparent); }
+:is(#tpVentana,.tpFlota,.selparam) .la .lacuadre table { margin: 4px 0; }
+:is(#tpVentana,.tpFlota,.selparam) .la .lacuadre p { margin: 2px 0 0; }
+:is(#tpVentana,.tpFlota,.selparam) .tpcampo.tpjunta { display: flex; flex-wrap: wrap; gap: 3px; white-space: normal; overflow: visible; padding: 3px 4px; }
+:is(#tpVentana,.tpFlota,.selparam) .tpchip { display: inline-flex; align-items: center; gap: 1px; max-width: 100%; padding: 1px 2px 1px 6px; border: 1px solid var(--borde); border-radius: 10px; background: color-mix(in srgb, var(--er-or) 14%, transparent); }
+:is(#tpVentana,.tpFlota,.selparam) .tpchip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px; }
+:is(#tpVentana,.tpFlota,.selparam) .tpchip button { padding: 0 4px; min-height: 0; line-height: 1.3; border: 0; background: transparent; font-size: 12px; }
+:is(#tpVentana,.tpFlota,.selparam) .tpotro { flex: none; font-size: 11px; padding: 3px 6px; white-space: nowrap; }
+:is(#tpVentana,.tpFlota,.selparam) .tprep { margin: 8px 0 0; }
+:is(#tpVentana, .tpFlota) a { color: var(--acento, #38C6E0); }

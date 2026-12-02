@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es" data-tema="claro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modelos DEO - Estudios · Visor BIM ANIN</title>
+<!--ESTILOS_DEL_PORTAL-->
+<style>
+  /* v1.359: lo propio de Modelos DEO - Estudios (el resto, los estilos del portal) */
+  #mModelos .mod { padding:6px 8px; border:1px solid var(--borde); border-radius:8px; margin:4px 0; cursor:pointer; font-size:12.5px; }
+  #mModelos .mod.on { border-color:var(--acento); box-shadow:0 0 0 1px var(--acento) inset; }
+  #mModelos .fmt { font-size:10px; border:1px solid var(--borde); border-radius:6px; padding:0 5px; margin-right:6px; color:var(--acento); }
+  #mModelos .ok { color:#2e9e4f; font-size:11px; } #mModelos .no { color:var(--suave); font-size:11px; }
+  .mRej { display:grid; grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); gap:12px; margin-top:12px; }
+  .mBarra { display:grid; grid-template-columns:minmax(120px,38%) 1fr 64px; gap:6px; align-items:center; font-size:11.5px; margin:2px 0; cursor:pointer; }
+  .mBarra .t { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .mBarra .b { height:10px; background:var(--acento); border-radius:3px; opacity:.85; }
+  .mBarra.on .b { background:#e8b04a; } .mBarra .n { text-align:right; color:var(--suave); }
+  .mParam td, .mParam th { font-size:11.5px; } .mParam tr.on td { background:rgba(44,196,214,.12); } .mParam tr { cursor:pointer; }
+  .mLlen { display:inline-block; width:70px; height:8px; background:var(--borde); border-radius:4px; vertical-align:middle; overflow:hidden; } .mLlen i { display:block; height:100%; background:#2e9e4f; }
+  /* v1.362: las filas de modelos en "Carpetas" (se ven pulsables) */
+  .mFila { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:5px 6px; border-radius:6px; margin:2px 0; font-size:12.5px; cursor:pointer; }
+  .mFila:hover { background:rgba(44,196,214,.12); } .mFila .mNom { flex:1; min-width:200px; word-break:break-all; }
+  .mFila .fmt { font-size:10px; border:1px solid var(--borde); border-radius:6px; padding:0 5px; color:var(--acento); }
+  .mFila .ok { color:#2e9e4f; font-size:11px; } .mFila .no { color:var(--suave); font-size:11px; }
+  .mFila button { padding:2px 10px; font-size:12px; } .mFila .mBtnExt { border-color:var(--acento); }
+  #mZoom { position:fixed; left:8vw; top:8vh; width:84vw; height:80vh; z-index:30; background:var(--caja); border:1px solid var(--borde); border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,.35); display:none; flex-direction:column; resize:both; overflow:auto; min-width:360px; min-height:240px; }
+  #mZoomCuerpo { padding:14px; flex:1; overflow:auto; }
+  #mZoomCuerpo .caja.enZoom { border:none; box-shadow:none; padding:0; } #mZoomCuerpo .caja.enZoom > h2 .zoom { display:none; }
+  /* v1.373: la tabla del llenado y, a su derecha, los valores del parametro elegido (en la misma caja, no flotante) */
+  .mLlRej { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr); gap:12px; align-items:start; }
+  @media (max-width: 1100px) { .mLlRej { grid-template-columns:1fr; } }
+  .mValCaja { border:1px solid var(--borde); border-radius:10px; position:sticky; top:8px; max-height:620px; display:flex; flex-direction:column; overflow:hidden; }
+  .mValCaja .zcab { padding:8px 12px; } #mValCuerpo { padding:8px 12px; flex:1; overflow:auto; }
+  #mZoomCuerpo .mValCaja { max-height:none; position:static; }
+  /* v1.373: el panel izquierdo se minimiza (los estilos main.izq-oculta vienen del portal) */
+  #mIzqMostrar { display:none; position:fixed; left:0; top:50%; transform:translateY(-50%); z-index:5; writing-mode:vertical-rl; padding:12px 6px; border-radius:0 8px 8px 0; border-left:0; }
+  body.izq-oculta #mIzqMostrar { display:block; }
+  /* v1.371: "Carpetas" como en la portada del visor */
+  #mCarpetas .mfc-arb { font-size:12px; }
+  #mCarpetas .mfc-arb summary, #mCarpetas .mfc-h { display:flex; align-items:center; gap:8px; padding:3px 0; border-bottom:1px dashed var(--borde); }
+  #mCarpetas .mfc-arb summary { cursor:pointer; list-style:none; } #mCarpetas .mfc-arb summary::-webkit-details-marker { display:none; }
+  #mCarpetas .mfc-arb summary::before { content:'\25B8'; color:var(--acento); font-size:10px; width:10px; } #mCarpetas .mfc-arb details[open] > summary::before { content:'\25BE'; }
+  #mCarpetas .mfc-h::before { content:''; width:10px; }
+  #mCarpetas .mfc-n { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #mCarpetas .mfc-arb b { font-size:12px; }
+  #mCarpetas .mfc-arb a { color:var(--acento); font-size:11px; text-decoration:none; white-space:nowrap; } #mCarpetas .mfc-arb a:hover { text-decoration:underline; }
+  #mCarpetas .mfc-tab { width:calc(100% - 12px); margin:2px 0 6px 12px; border-collapse:collapse; font-size:11px; table-layout:fixed; }
+  #mCarpetas .mfc-tab th { text-align:left; font-weight:600; color:var(--suave); padding:3px 4px; border-bottom:1px solid var(--borde); }
+  #mCarpetas .mfc-tab td { padding:3px 4px; border-bottom:1px solid var(--borde); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:top; }
+  #mCarpetas .mfc-tab td:nth-child(2), #mCarpetas .mfc-tab td:nth-child(3) { white-space:normal; overflow-wrap:anywhere; }
+  #mCarpetas .mfc-tab th:nth-child(1), #mCarpetas .mfc-tab td:nth-child(1) { width:19%; } #mCarpetas .mfc-tab td.mfc-b { white-space:normal; overflow:visible; }
+  #mCarpetas .mfc-tab th:nth-child(2), #mCarpetas .mfc-tab td:nth-child(2) { width:31%; } #mCarpetas .mfc-tab th:nth-child(4), #mCarpetas .mfc-tab td:nth-child(4) { width:9%; }
+  #mCarpetas .mfc-tab tr.mFila { display:table-row; padding:0; } #mCarpetas .mfc-tab .mBtnExt, #mCarpetas .mfc-tab .mBtnVer { padding:1px 8px; font-size:11px; margin:1px 2px 1px 0; }
+  /* v1.464: tres columnas (proyectos | listado y graficos | conteo de archivos); las de los lados se ocultan */
+  main#mMain { grid-template-columns: minmax(250px, 300px) minmax(0, 1fr) minmax(300px, 380px); }
+  main#mMain.izq-oculta { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
+  main#mMain.der-oculta { grid-template-columns: minmax(250px, 300px) minmax(0, 1fr); padding-right:44px; }
+  main#mMain.izq-oculta.der-oculta { grid-template-columns: minmax(0, 1fr); }
+  main#mMain.der-oculta > #mDer { display:none; }
+  @media (max-width: 1180px) { main#mMain { grid-template-columns: minmax(240px, 290px) minmax(0, 1fr); } main#mMain.izq-oculta { grid-template-columns: minmax(0, 1fr); } #mDer { grid-column: 1 / -1; } }
+  @media (max-width: 900px) { main#mMain, main#mMain.izq-oculta, main#mMain.der-oculta { grid-template-columns: minmax(0, 1fr); } }
+  #mCentro, #mDer, #mIzq { min-width:0; }
+  .mAyuda { font-size:11.5px; color:var(--suave); background:rgba(127,127,127,.08); border:1px dashed var(--borde); border-radius:8px; padding:6px 9px; margin:-2px 0 10px; line-height:1.4; }
+  #mDerMostrar { display:none; position:fixed; right:0; top:50%; transform:translateY(-50%); z-index:5; writing-mode:vertical-rl; padding:12px 6px; border-radius:8px 0 0 8px; border-right:0; }
+  body.der-oculta #mDerMostrar { display:block; }
+  /* el listado Proyecto -> Modelo (Carpeta) */
+  #mArbolCaja h2 .mSoloExt { font-size:12px; text-transform:none; letter-spacing:0; font-weight:400; display:flex; gap:5px; align-items:center; cursor:pointer; }
+  #mModelos { max-height:270px; overflow:auto; }
+  .mArbol .mRaiz { display:flex; align-items:center; gap:7px; padding:5px 4px; font-size:13px; cursor:pointer; border-bottom:1px solid var(--borde); }
+  .mArbol .mRaiz .tri { color:var(--acento); width:12px; } .mArbol .mRaiz svg { width:16px; height:16px; fill:none; stroke:var(--acento); stroke-width:1.8; flex:none; } .mArbol .mRaiz b { flex:1; min-width:0; }
+  .mArbol .mHijos { padding-left:20px; border-left:2px solid var(--borde); margin-left:9px; } .mArbol.cerrado .mHijos { display:none; }
+  #mModelos .mod .mCarp { color:var(--suave); font-size:11.5px; } #mModelos .mod .mNomMod { word-break:break-all; }
+  .mPestanas { display:flex; gap:8px; margin:12px 0; } .mPestanas button { flex:1; padding:9px 12px; font-weight:600; border-radius:10px; }
+  .mPestanas button.on { background:var(--acento); color:#fff; border-color:var(--acento); }
+  .mSeccion { margin:18px 0 0; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); border-top:1px solid var(--borde); padding-top:10px; }
+  /* los graficos de parametros por fecha de extraccion */
+  .mDimRej { display:grid; grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:12px; margin-top:12px; }
+  .mDimFila { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px; } .mDimFila select { max-width:100%; flex:1 1 180px; min-width:0; }
+  .mDimFila .sub { font-size:11.5px; }
+  svg.mDimSvg { width:100%; height:auto; display:block; }
+  .mDimB { fill:var(--acento); opacity:.85; } .mDimB.hov { opacity:1; } .mDimB.on { fill:#e8b04a; opacity:1; }
+  .mDimL { fill:none; stroke:var(--texto); stroke-width:2; opacity:.75; } .mDimP { fill:var(--caja); stroke:var(--texto); stroke-width:2; } .mDimP.on { stroke:#e8b04a; }
+  .mDimV { fill:var(--texto); font-weight:600; } .mDimHit { fill:transparent; cursor:pointer; }
+  .mDimDes { margin-top:6px; border-top:1px dashed var(--borde); padding-top:6px; } .mDimDes .sub { font-size:11.5px; margin-bottom:4px; }
+  .mDimLista { max-height:150px; overflow:auto; } .mDimLista .mBarra { grid-template-columns:minmax(110px, 46%) 1fr auto; }
+  #mZoomCuerpo .mDimLista { max-height:none; }
+  #mDimTip { position:fixed; z-index:60; display:none; pointer-events:none; background:var(--caja); color:var(--texto); border:1px solid var(--borde); border-radius:8px; padding:7px 10px; font-size:12px; line-height:1.45; max-width:340px; box-shadow:0 8px 24px rgba(0,0,0,.22); }
+  #mDimTip b { display:block; margin-bottom:2px; }
+  /* la ventana «Dimensiones» (se mueve y cambia de tamano) */
+  #mDimWin { position:fixed; left:14vw; top:7vh; width:min(760px, 90vw); height:82vh; z-index:40; background:var(--caja); border:1px solid var(--borde); border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,.35); display:none; flex-direction:column; resize:both; overflow:auto; min-width:340px; min-height:260px; }
+  #mDimWinCuerpo { padding:14px; flex:1; overflow:auto; }
+  .mDimCfg { border:1px solid var(--borde); border-radius:10px; padding:10px 12px; margin-bottom:10px; }
+  .mDimCfgCab { display:flex; gap:8px; align-items:baseline; margin-bottom:6px; }
+  .mDimCfg label.mDimCfgCont { display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:12.5px; } .mDimCfg label.mDimCfgCont input { flex:1; min-width:180px; }
+  .mDimCfgLista { max-height:150px; overflow:auto; margin:6px 0; font-size:12px; columns:2 220px; } .mDimCfgLista label { display:flex; gap:6px; align-items:flex-start; break-inside:avoid; padding:1px 0; }
+  .mDimCfg select { max-width:100%; } .mDimPie { display:flex; gap:8px; align-items:center; flex-wrap:wrap; position:sticky; bottom:-14px; background:var(--caja); padding:10px 0 2px; border-top:1px solid var(--borde); }
+  .mDimPie .prim { background:var(--acento); color:#fff; border-color:var(--acento); }
+  /* v1.465: la librería maestra y los prefijos del contratista */
+  .mDimLib { background:rgba(127,127,127,.06); } .mDimDet { margin:6px 0 2px; font-size:12px; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; }
+  .mDimPf { display:inline-flex; gap:4px; align-items:center; }
+  /* v1.466: en que modelo del federado esta cada parametro */
+  .mDimLista .mBarra .t { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; line-height:1.3; }
+  .mDimLista .mBarra .mDimMod { grid-column:1 / -1; font-size:11px; color:var(--suave); margin:-2px 0 4px; line-height:1.35; word-break:break-word; } .mDimModEst { margin:2px 0 4px; } .mDimFaltan { color:#b07a12; margin:2px 0 4px; } :root[data-tema="oscuro"] .mDimFaltan { color:#e0b04a; }
+  /* v1.469: los enlaces de la caja del modelo, legibles tambien en modo oscuro */
+  #mTablero a#mExtraerGeo, #mTablero a#mExtraerSrv, #mTablero a#mVersiones, #mTablero a#mDiag, #mTablero a#mVerUltima { color:var(--acento); }
+  /* v1.469: «Versiones y respaldo» (bitacora, versiones en OneDrive y la carpeta de respaldo; se mueve y cambia de tamano) */
+  #mOdWin { position:fixed; left:12vw; top:8vh; width:min(980px, 92vw); height:80vh; z-index:42; background:var(--caja); border:1px solid var(--borde); border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,.35); display:none; flex-direction:column; resize:both; overflow:auto; min-width:340px; min-height:240px; }
+  #mOdWinCuerpo { padding:14px; flex:1; overflow:auto; font-size:13px; }
+  #mOdWinCuerpo h3 { font-size:14px; margin:14px 0 6px; } #mOdWinCuerpo h3:first-child { margin-top:0; }
+  .mOdCaja { border:1px solid var(--borde); border-radius:10px; padding:10px 12px; margin-bottom:10px; }
+  .mOdTab { width:100%; border-collapse:collapse; font-size:12.5px; } .mOdTab th, .mOdTab td { padding:5px 7px; border-bottom:1px solid var(--borde); text-align:left; vertical-align:top; }
+  .mOdTab th { color:var(--suave); font-weight:600; font-size:12px; position:sticky; top:-14px; background:var(--caja); } .mOdTab td.n { text-align:right; white-space:nowrap; }
+  .mOdTab tr.actual td { background:rgba(44,196,214,.10); } .mOdOk { color:#2e9e4f; } .mOdNo { color:var(--suave); } .mOdAv { color:#b07a12; } :root[data-tema="oscuro"] .mOdAv { color:#e0b04a; }
+  .mOdTag { display:inline-block; font-size:11px; border:1px solid var(--borde); border-radius:6px; padding:0 6px; white-space:nowrap; } .mOdTag.nueva { border-color:var(--acento); color:var(--acento); }
+  .mOdBarra { height:4px; background:var(--borde); border-radius:2px; overflow:hidden; margin:6px 0; } .mOdBarra div { height:4px; background:var(--acento); }
+  #mOdWinCuerpo button.prim { background:var(--acento); color:#fff; border-color:var(--acento); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Modelos DEO - Estudios <span class="sub" id="mSub"></span></h1>
+  <span id="mMsg" class="sub" style="max-width:520px;text-align:right"></span>
+  <button id="mTema" title="Cambiar entre modo claro y modo oscuro (se recuerda)">Modo oscuro</button>
+  <button id="mPortal" title="Proyectos DEO - Estudios">Ir al portal</button>
+  <button id="mVolver">Volver</button>
+</header>
+<main id="mMain">
+  <section id="mIzq">
+    <div class="caja"><h2><span>Proyectos</span><button class="zoom" id="mIzqOcultar" title="Ocultar esta columna (los graficos ganan el ancho)">&#10216;</button></h2>
+      <div class="mAyuda">Columna desplegable: oc&uacute;ltala con <b>&#10216;</b> para ganar espacio y vuelve a abrirla con <b>Proyectos &#10217;</b>, en el borde izquierdo.</div>
+      <input id="pBusca" placeholder="Buscar proyecto..." style="width:100%;margin-bottom:8px">
+      <div id="pLista"><div class="vacio">Cargando...</div></div></div>
+  </section>
+  <section id="mCentro">
+    <div class="caja" id="mArbolCaja"><h2><span>Proyectos y modelos extra&iacute;dos</span><label class="mSoloExt" title="Muestra solo los modelos que ya tienen una extraccion (desmarca para ver todos y extraer uno)"><input type="checkbox" id="mSoloExt" checked> solo los extra&iacute;dos</label></h2>
+      <input id="mBuscaMod" placeholder="Buscar modelo o carpeta..." style="width:100%;margin-bottom:8px">
+      <div id="mModelos"><div class="vacio">Elige un proyecto en la columna &laquo;Proyectos&raquo; (izquierda).</div></div></div>
+    <div class="mPestanas"><button id="mVerGraf" class="on" title="Graficos de los parametros extraidos del modelo elegido">Gr&aacute;ficos de par&aacute;metros</button><button id="mVerMet" title="Metrados del modelo elegido (en preparacion)">Metrados</button></div>
+    <div id="mPanGraf">
+      <div id="mDims"><div class="caja vacio">Elige un proyecto y luego un modelo.</div></div>
+      <div class="mSeccion" id="mDetTit" style="display:none">Detalle de la &uacute;ltima extracci&oacute;n</div>
+      <section id="mTablero"></section>
+    </div>
+    <div id="mPanMet" style="display:none"><div class="caja"><h2><span>Metrados</span></h2><div class="vacio">En preparaci&oacute;n: aqu&iacute; ir&aacute;n los metrados del modelo elegido, cuando est&eacute; definida su estructura.</div></div></div>
+  </section>
+  <section id="mDer">
+    <div class="caja" id="mConteoCaja"><h2><span>Conteo de archivos</span><button class="zoom" id="mDerOcultar" title="Ocultar esta columna (los graficos ganan el ancho)">&#10217;</button></h2>
+      <div class="mAyuda">Columna desplegable: oc&uacute;ltala con <b>&#10217;</b> para ganar espacio y vuelve a abrirla con <b>&#10216; Conteo de archivos</b>, en el borde derecho.</div>
+      <div id="mConteo"><div class="vacio">Elige un proyecto: aqu&iacute; sale el conteo de sus archivos por carpeta y tipo.</div></div></div>
+  </section>
+</main>
+<button id="mIzqMostrar" title="Mostrar la columna de proyectos">Proyectos &#10217;</button><!-- v1.373 -->
+<button id="mDerMostrar" title="Mostrar la columna del conteo de archivos">&#10216; Conteo de archivos</button><!-- v1.464 -->
+<div id="mZoom"><div class="zcab" style="cursor:move"><b id="mZoomTit"></b><button id="mZoomCerrar" title="Cerrar">&times;</button></div><div id="mZoomCuerpo"></div></div>
+<div id="mOdWin"><div class="zcab" style="cursor:move"><b>Versiones y respaldo</b><span><button id="mOdCsv" title="Bajar la bitácora en CSV">CSV</button> <button id="mOdWinCerrar" title="Cerrar">&times;</button></span></div><div id="mOdWinCuerpo"></div></div><!-- v1.469 -->
+<div id="mDimWin"><div class="zcab" style="cursor:move"><b>Dimensiones de par&aacute;metros</b><button id="mDimWinCerrar" title="Cerrar">&times;</button></div><div id="mDimWinCuerpo"></div></div><!-- v1.464 -->
+<div id="mDimTip"></div>
+<script src="/js/portal-comun.js?v=545"></script>
+<script src="/js/llenado.js?v=545"></script>        <!-- v1.371: las funciones del "Llenado de parametros" del visor -->
+<script src="/js/portada-mapa.js?v=545"></script>   <!-- v1.371: las funciones de "Carpetas" de la portada del visor -->
+<script src="/js/modelos-local.js?v=545"></script>   <!-- v1.378: el indice del visor, calculado en este navegador (como el visor) -->
+<script src="/js/modelos-dimensiones.js?v=545"></script>   <!-- v1.464: las reglas de las dimensiones (3D, 4D, 5D, 7D y Contratista) -->
+<script src="/js/modelos.js?v=545"></script>
+<script src="/js/modelos-onedrive.js?v=545"></script>   <!-- v1.469: la carpeta de OneDrive (respaldo y versiones) y la bitácora -->
+<script src="/js/uso-licencias.js?v=545"></script>   <!-- v1.389: el latido del uso de licencias -->
+</body>
+</html>

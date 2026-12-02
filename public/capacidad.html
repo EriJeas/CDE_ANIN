@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta name="copyright" content="© 2026 Erick Jeashon Torres López. Todos los derechos reservados.">
+<meta name="author" content="Erick Jeashon Torres López">
+<meta charset="utf-8">
+<title>Prueba de capacidad - Visor BIM Federado</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  v1.398 — PRUEBA DE CAPACIDAD (solo el administrador; se abre desde la ventana "Memoria" del visor, en otra pestana).
+  Carga los modelos que marques de uno en uno y anota hasta cuantos aguanta ESTE PC: A) con la base de propiedades (lo
+  que carga Autodesk por defecto), B) solo la geometria (sin ella), C) un piso (la carga selectiva de Autodesk).
+  No toca el visor: no guarda nada en su sesion ni usa su aviso de caida. Si esta pestana se cae, al volver a abrirla
+  dice hasta donde llego. Detalle en js/capacidad.js.
+  v1.399 — cada modelo se abre con el urn que da el visor al elegirlo (la ruta de su ultima version), no con el de la
+  lista de la carpeta (codificado dos veces: Autodesk respondia «Error: 400»).
+  v1.400 — un modelo atascado ya no frena la ronda (se anota, se quita y se sigue); «Probarlo solo»; «Detener» en el acto.
+  v1.401 — un modelo DAÑADO en Autodesk (0 piezas y sin sus tablas de geometria) corta la ronda y se puede quitar de la lista.
+-->
+<script>
+/* La biblioteca del visor de Autodesk, por el MISMO camino que index.html (v1.91/v1.92): la version la fija el servidor
+   (/api/lmv) y llega por nuestro proxy (/lmv), que les pone a los workers el arreglo del WebSocket. */
+(function () {
+  var v = '7.*';
+  try {
+    var x = new XMLHttpRequest();
+    x.open('GET', '/api/lmv', false);
+    x.send();
+    var d = JSON.parse(x.responseText);
+    if (d && d.version) v = d.version;
+  } catch (e) {}
+  window.VISOR_LMV = v;
+  /*VBIM-WS-SHIM v1.92*/;(function(){try{var W=self.WebSocket;if(!W)return;var F=function(u,p){if(p&&typeof p==='object'&&!(p instanceof Array)){var q;try{q=p.protocol||p.protocols;}catch(e){}p=(typeof q==='string'||q instanceof Array)?q:undefined;}return (p===undefined||p===null)?new W(u):new W(u,p);};F.prototype=W.prototype;F.CONNECTING=W.CONNECTING;F.OPEN=W.OPEN;F.CLOSING=W.CLOSING;F.CLOSED=W.CLOSED;self.WebSocket=F;}catch(e){}})();
+  var B = '/lmv/' + encodeURIComponent(v) + '/';
+  document.write('<link rel="stylesheet" href="' + B + 'style.min.css">');
+  document.write('<scr' + 'ipt src="' + B + 'viewer3D.min.js"><\/scr' + 'ipt>');
+})();
+</script>
+<!-- como el visor: pide la tarjeta grafica de alto rendimiento (y avisa si dibuja con la integrada) -->
+<script src="js/tarjeta-grafica.js?v=545"></script>
+<link rel="stylesheet" href="main.css?v=545">
+<link rel="stylesheet" href="tema.css?v=545">
+<style>
+  .hidden{display:none!important}
+  #capTop{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--linea-s,#232c34);background:var(--panel,#10161c);flex:none}
+  #capTop b{font-size:14px}
+  #capMain{flex:1;display:flex;min-height:0}
+  #capPanel{width:580px;min-width:320px;max-width:75vw;resize:horizontal;overflow:auto;padding:10px 12px;border-right:1px solid var(--linea-s,#232c34);
+            background:var(--panel,#10161c);font-size:12px;flex:none}
+  #capPanel h3{font-size:13px;margin:14px 0 6px;border-top:1px solid var(--linea-s,#232c34);padding-top:10px}
+  #capPanel h3.primero{border-top:0;margin-top:0;padding-top:0}
+  #capPanel select,#capPanel input[type=number]{background:#0b1015;color:inherit;border:1px solid var(--linea-s,#232c34);border-radius:4px;padding:3px 5px;font-size:12px}
+  #capVisorHost{flex:1;position:relative;min-width:320px}
+  #capVisor{position:absolute;inset:0}
+  #capVisorVacio{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--tenue,#7d8a96);font-size:13px;text-align:center;padding:20px}
+  .capLista{max-height:220px;overflow:auto;border:1px solid var(--linea-s,#232c34);border-radius:5px;margin-top:6px}
+  .capFila{display:flex;align-items:center;gap:6px;padding:3px 6px;border-bottom:1px solid rgba(255,255,255,.04)}
+  .capFila:last-child{border-bottom:0}
+  .capFila .n{flex:1;word-break:break-all}
+  .capFila .p{color:var(--tenue,#7d8a96);white-space:nowrap}
+  .capCarpeta{cursor:pointer}
+  .capCarpeta:hover{background:rgba(255,255,255,.05)}
+  #capRuta a{cursor:pointer;color:#8fc3ff;text-decoration:none}
+  #capRuta a:hover{text-decoration:underline}
+  .capTabla{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px}
+  .capTabla th,.capTabla td{padding:3px 5px;border-bottom:1px solid rgba(255,255,255,.06);text-align:right;vertical-align:top;white-space:nowrap}
+  .capTabla th:nth-child(2),.capTabla td:nth-child(2){text-align:left;white-space:normal;overflow-wrap:anywhere;min-width:150px}
+  .capTabla th.izq,.capTabla td.izq{text-align:left;white-space:normal}
+  .capOk{color:#7fd17f}.capMal{color:#ef8a7a}.capAviso{color:#e0a23f}
+  #capEstado{margin-top:6px;padding:7px 9px;border-radius:6px;background:rgba(255,255,255,.04);line-height:1.45}
+  #capEstado.corre{border-left:3px solid #4ea1ff}
+  #capEstado.caida{border-left:3px solid #ef8a7a}
+  #capEstado.bien{border-left:3px solid #7fd17f}
+  .capRondas div{padding:3px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+  .capRondas a{cursor:pointer;color:#8fc3ff}
+  .capSolo{cursor:pointer;color:#8fc3ff;white-space:nowrap}
+  #capAvisos{margin-top:6px}#capAvisos div{padding:2px 0;overflow-wrap:anywhere}
+  .capBotones{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  @media (max-width:800px){#capMain{flex-direction:column}#capPanel{width:auto;max-width:none;resize:none;max-height:55vh;border-right:0;border-bottom:1px solid var(--linea-s,#232c34)}#capVisorHost{min-height:45vh}}
+</style>
+</head>
+<body>
+<header id="capTop">
+  <b>Prueba de capacidad</b>
+  <span class="hint" id="capEquipo" style="margin:0"></span>
+  <span style="flex:1"></span>
+  <a class="tb" href="/?entrar=1&amp;interfaz=nueva" title="El visor de siempre (esta pestaña puedes cerrarla cuando termines)">Ir al visor</a>
+</header>
+<main id="capMain">
+  <aside id="capPanel">
+    <div id="capNoAdmin" class="hidden"></div>
+    <div id="capTodo">
+      <h3 class="primero">Qué hace</h3>
+      <div class="hint" style="margin-top:0">
+        Carga los modelos que marques <b>de uno en uno</b> en esta pestaña y anota, después de cada uno, cuántos van, cuánto
+        pesan sus archivos, sus piezas y la geometría que el visor de Autodesk dice tener. Para cuando cargó todos, cuando
+        pulsas «Detener» o cuando la pestaña se cae: <b>la prueba busca el límite, así que puede caerse</b>, y al volver a
+        abrirla te dice hasta dónde llegó. No toca el visor ni tu sesión. Los modelos bajan de Autodesk directo a este PC.
+        <br>El navegador no deja medir la memoria de la pestaña (ni la de los hilos de Autodesk, donde vive la base de
+        propiedades): por eso la cifra que manda es <b>hasta cuántos modelos aguanta</b>.
+        <br>Para medir bien, mientras corre no uses este PC para otra cosa pesada (otras pestañas con modelos, Revit, Navisworks):
+        comparten su memoria.
+      </div>
+
+      <h3>1. Los modelos</h3>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <select id="capHub" title="Cuenta de Forma"></select>
+        <select id="capProyecto" title="Proyecto" style="max-width:250px"></select>
+      </div>
+      <div id="capRuta" class="hint"></div>
+      <div id="capCarpeta" class="capLista"></div>
+      <div class="capBotones">
+        <button class="sm" id="capAgregaCarpeta" title="Los modelos 3D (RVT, NWD, NWC, IFC) de esta carpeta">Agregar los de esta carpeta</button>
+        <button class="sm" id="capAgregaTodo" title="Los modelos 3D de esta carpeta y de todas sus subcarpetas">Agregar esta carpeta y sus subcarpetas</button>
+        <button class="sm" id="capAgregaSesion" title="Los modelos del último federado que abriste en el visor, en este navegador">Los de mi última sesión</button>
+      </div>
+      <div id="capCuentaSel" class="hint"></div>
+      <div id="capAvisoSel" class="hint hidden"></div>
+      <div id="capSeleccion" class="capLista"></div>
+      <div class="capBotones"><button class="sm" id="capQuitaTodos">Quitar todos</button></div>
+      <div id="capDanados" class="hint capAviso hidden"></div>
+
+      <h3>2. La ronda</h3>
+      <label class="chk" style="display:block"><input type="radio" name="capRonda" value="A" checked> <b>A. Con la base de propiedades</b>: lo que carga Autodesk por defecto</label>
+      <label class="chk" style="display:block"><input type="radio" name="capRonda" value="B"> <b>B. Solo geometría</b>: sin la base de propiedades</label>
+      <div class="hint">El visor de siempre, además, arma su propio índice de propiedades (filtros, tablas): si la A aguanta más modelos que el visor, la diferencia es ese índice.</div>
+      <div style="margin-top:6px">Orden de carga:
+        <select id="capOrden">
+          <option value="lista">como en la lista</option>
+          <option value="peso">del más pesado al más liviano</option>
+        </select>
+      </div>
+      <div class="capBotones">
+        <button class="tb" id="capEmpieza" disabled>Empezar</button>
+        <button class="tb" id="capDetiene" disabled title="Se detiene en el acto (el modelo que estaba cargando queda anotado)">Detener</button>
+        <button class="sm" id="capVacia" title="Vuelve a cargar esta página: suelta los modelos (los resultados se quedan)">Vaciar la vista</button>
+      </div>
+      <div class="hint">Cada ronda empieza con la pestaña limpia (la página se vuelve a cargar). Corre la A y luego la B con los mismos modelos.
+        Deja esta pestaña a la vista mientras corre: en segundo plano el navegador la frena o la duerme.
+        <br>Si un modelo se atasca (2 minutos sin que le llegue nada), se anota, se quita y se sigue con el siguiente; en su fila,
+        «Probarlo solo» dice si el problema es ese modelo o lo que se había cargado antes.</div>
+
+      <div id="capC"></div>
+
+      <h3>3. Resultados</h3>
+      <div id="capEstado" class="hint" style="margin-top:0">Todavía no corriste ninguna ronda.</div>
+      <div id="capAvisoVolver" class="hint capAviso hidden"></div>
+      <div id="capResultado"></div>
+      <div class="capBotones">
+        <button class="sm" id="capCopia" title="Todas las rondas, en texto: para pegármelas en el chat (o en Excel)">Copiar resultados</button>
+        <button class="sm" id="capBorra">Borrar resultados</button>
+      </div>
+      <div id="capRondas" class="capRondas"></div>
+    </div>
+  </aside>
+  <div id="capVisorHost">
+    <div id="capVisor"></div>
+    <div id="capVisorVacio">Aquí se ven los modelos mientras se cargan.</div>
+    <div class="vb-autoria" style="position:absolute;right:12px;bottom:8px;z-index:3">Desarrollo y propiedad de Erick Torres</div>
+  </div>
+</main>
+<script src="js/memoria.js?v=545"></script>
+<script src="js/capacidad-comun.js?v=545"></script>
+<script src="js/capacidad.js?v=545"></script>
+</body>
+</html>
