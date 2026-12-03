@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proyectos DEO - Estudios · Visor BIM ANIN</title>
+<style>
+  /* v1.331: el portal va en CLARO (el visor sigue oscuro) */
+  :root { --fondo:#f3f6f9; --caja:#ffffff; --borde:#d8e1e8; --texto:#1f2d3a; --suave:#5b6c7b; --acento:#0e8ea3; --ok:#2e9e4f; --mal:#d15b5b; --med:#d99a2b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--fondo); color:var(--texto); font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display:flex; align-items:center; gap:12px; padding:12px 18px; border-bottom:1px solid var(--borde); position:sticky; top:0; background:var(--caja); z-index:2; box-shadow:0 1px 3px rgba(20,40,60,.06); }
+  header h1 { font-size:17px; margin:0; flex:1; }
+  header .sub { color:var(--suave); font-size:12px; }
+  button, select, input { background:var(--caja); color:var(--texto); border:1px solid var(--borde); border-radius:7px; padding:6px 10px; font:inherit; }
+  button { cursor:pointer; } button:hover { border-color:var(--acento); }
+  main { display:grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap:16px; padding:16px; }   /* v1.420: minmax(0,1fr): la columna del tablero nunca se ensancha mas que la ventana */
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .caja { background:var(--caja); border:1px solid var(--borde); border-radius:12px; padding:14px; box-shadow:0 1px 3px rgba(20,40,60,.05); }
+  .caja h2 { font-size:14px; margin:0 0 10px; color:var(--suave); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  #mapa svg { width:100%; height:auto; display:block; }
+  #mapa path { fill:#e7edf2; stroke:#b9c7d3; stroke-width:.8; cursor:pointer; }
+  #mapa path.con { fill:#cfe8ee; } #mapa path.on { fill:#86cbd8; }
+  #mapa circle { fill:var(--acento); stroke:#ffffff; stroke-width:1.5; cursor:pointer; }
+  #mapa text { fill:#ffffff; font-size:10px; font-weight:700; pointer-events:none; text-anchor:middle; dominant-baseline:central; }
+  .proy { display:flex; gap:8px; align-items:center; padding:8px; border-radius:8px; cursor:pointer; border:1px solid transparent; }
+  .proy:hover { border-color:var(--borde); } .proy.on { border-color:var(--acento); background:#e7f6f9; }
+  .proy .n { flex:1; } .proy .d { color:var(--suave); font-size:12px; }
+  .kpis { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:14px; }
+  .kpi { background:#f7fafc; border:1px solid var(--borde); border-radius:10px; padding:10px 12px; }
+  .kpi b { display:block; font-size:22px; } .kpi span { color:var(--suave); font-size:12px; }
+  .graf { display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:14px; }
+  .graf .caja { padding:12px; } svg.linea, svg.barras { width:100%; height:auto; display:block; }
+  .ley { display:flex; gap:12px; flex-wrap:wrap; color:var(--suave); font-size:12px; margin-top:6px; }
+  .ley i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  .vacio { color:var(--suave); padding:20px; text-align:center; }
+  .verd { padding:2px 8px; border-radius:20px; font-size:12px; border:1px solid var(--borde); }
+  .caja h2 { display:flex; align-items:flex-start; gap:8px; } .caja h2 > span { flex:1; } .caja h2 > span.verd { flex:none; }
+  button.zoom { padding:0 7px; font-size:15px; line-height:22px; color:var(--suave); }
+  .chip { display:inline-flex; gap:8px; align-items:center; background:#e7f6f9; border:1px solid var(--acento); border-radius:20px; padding:3px 6px 3px 12px; margin:0 0 10px; font-size:12px; }
+  .chip button { padding:2px 8px; font-size:12px; }
+  #pZoom, #pExtraerV { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(1100px,92vw); height:min(760px,86vh); z-index:30; background:var(--caja);
+    border:1px solid var(--borde); border-radius:12px; box-shadow:0 20px 60px rgba(20,40,60,.25); display:none; flex-direction:column; resize:both; overflow:auto; min-width:360px; min-height:240px; }
+  #pExtraerV { width:min(820px,92vw); height:min(640px,86vh); }
+  .zcab { display:flex; align-items:center; gap:8px; padding:10px 14px; border-bottom:1px solid var(--borde); cursor:move; }
+  .zcab b { flex:1; } #pZoomCuerpo { padding:14px; flex:1; overflow:auto; } #pZoomCuerpo svg { width:100%; height:auto; }
+  /* v1.334: colores de los graficos por clase (cambian con el tema) */
+  svg .gs { fill:var(--suave); } svg .gt { fill:var(--texto); } svg .gl { stroke:var(--borde); }
+  /* v1.334: MODO OSCURO, con los colores de las tarjetas del tablero del visor (fondo azul noche, bordes cian) */
+  :root[data-tema="oscuro"] { --fondo:#071420; --caja:#0c1d29; --borde:#1d5466; --texto:#e4eff6; --suave:#8db4c6; --acento:#2cc4d6; }
+  :root[data-tema="oscuro"] header { background:#0a1a25; box-shadow:0 1px 0 #1d5466; }
+  :root[data-tema="oscuro"] .caja { box-shadow:0 0 0 1px rgba(44,196,214,.08), 0 6px 18px rgba(0,0,0,.35); }
+  :root[data-tema="oscuro"] .kpi { background:#0f2735; border-color:#245f72; }
+  :root[data-tema="oscuro"] .caja h2, :root[data-tema="oscuro"] h3.sec { color:#bfe3ee; }
+  :root[data-tema="oscuro"] #mapa path { fill:#11293a; stroke:#26607a; } :root[data-tema="oscuro"] #mapa path.con { fill:#164a5c; } :root[data-tema="oscuro"] #mapa path.on { fill:#1f8396; }
+  :root[data-tema="oscuro"] #mapa circle { stroke:#071420; } :root[data-tema="oscuro"] #mapa text { fill:#071420; }
+  :root[data-tema="oscuro"] .proy.on { background:#0f3440; } :root[data-tema="oscuro"] .chip { background:#0f3440; }
+  :root[data-tema="oscuro"] button, :root[data-tema="oscuro"] input, :root[data-tema="oscuro"] select { background:#0f2735; color:var(--texto); border-color:#245f72; }
+  .pests { display:flex; gap:6px; margin:4px 0 12px; flex-wrap:wrap; } .pests .pest { padding:6px 14px; border-radius:20px; }
+  .pests .pest.on { background:var(--acento); color:#fff; border-color:var(--acento); }
+  svg.dona { width:100%; height:auto; display:block; } table.tabla { width:100%; border-collapse:collapse; font-size:12px; } table.tabla th, table.tabla td { border-bottom:1px solid var(--borde); padding:4px 6px; text-align:left; }
+  /* v1.352: el panel izquierdo (mapa y proyectos) se minimiza y los graficos ganan el ancho */
+  main.izq-oculta { grid-template-columns: minmax(0, 1fr); padding-left:44px; } main.izq-oculta > section:first-child { display:none; }
+  #pIzqMostrar { display:none; position:fixed; left:0; top:50%; transform:translateY(-50%); z-index:5; writing-mode:vertical-rl; padding:12px 6px; border-radius:0 8px 8px 0; border-left:0; }
+  main.izq-oculta ~ #pIzqMostrar, body.izq-oculta #pIzqMostrar { display:block; }
+  /* v1.356: los KPI al costado de las pestanas */
+  .pTabFila { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+  .pExp { display:inline-flex; gap:6px; align-items:center; margin-left:6px; } .pExp button { font-size:12px; padding:4px 10px; }   /* v1.452: exportar los reportes del proyecto */
+  .pTabFila .pests { margin:0; } .pTabFila .kpis { flex:1; min-width:300px; margin:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+  .pTabFila .kpi { padding:4px 8px; } .pTabFila .kpi b { font-size:16px; } .pTabFila .kpi span { font-size:10.5px; line-height:1.2; }
+  /* v1.357: proyectos por tipologia */
+  #pLista .grupo { margin-bottom:6px; } #pLista .gcab { display:flex; align-items:center; gap:8px; cursor:pointer; padding:6px 8px; border:1px solid var(--borde); border-radius:8px; }
+  #pLista .gcab .gli { width:18px; height:18px; fill:none; stroke:var(--acento); stroke-width:1.6; } #pLista .gcab .cta { margin-left:auto; color:var(--suave); font-size:12px; }
+  #pLista .grupo:not(.abierto) .gcuerpo { display:none; } #pLista .grupo:not(.abierto) .flecha { transform:rotate(-90deg); } #pLista .gcuerpo { padding:4px 0 0 6px; }
+  #pLista .cod { color:var(--suave); font-size:11px; } #pLista .nube { font-size:10px; border:1px solid var(--borde); border-radius:8px; padding:0 5px; color:var(--suave); }
+  /* v1.368: la incidencia elegida en el detalle */
+  /* v1.411: "Creado por" y "Asignado a" (persona x estado) y la comparacion con Forma */
+  .pPersonas { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr)); gap:12px; margin:12px 0; }
+  .pPerScroll { max-height:440px; overflow:auto; } #pZoomCuerpo .pPerScroll { max-height:none; }
+  table.pPer thead th { position:sticky; top:0; background:var(--caja); z-index:1; white-space:nowrap; }
+  table.pPer tfoot th, table.pPer tfoot td { position:sticky; bottom:0; background:var(--caja); }
+  table.pPer .pPerN, table.pCmp .pPerN { text-align:right; white-space:nowrap; } table.pPer [data-graf] { cursor:pointer; }
+  table.pPer th.on, table.pPer td.on { outline:2px solid var(--acento); outline-offset:-2px; }
+  table.pPer th i, .pPerDot { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:4px; vertical-align:middle; }
+  .pPerNom { max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .pPerT { font-weight:600; }
+  .pPerNombrar { margin-right:6px; padding:0 6px; font-size:12px; line-height:18px; border:1px solid var(--acento); border-radius:4px; background:transparent; color:var(--acento); cursor:pointer; }   /* v1.412: ponerle nombre a un codigo */
+  .pCmpBarra { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:8px 0; } .pCmpBarra .hint { color:var(--suave); font-size:12px; }
+  table.tabla tr[data-inc-n]:hover td { background:rgba(44,196,214,.08); } table.tabla tr.on td { background:rgba(232,176,74,.16); }
+  h3.sec { font-size:13px; margin:16px 0 8px; color:var(--acento); text-transform:uppercase; letter-spacing:.05em; border-bottom:1px solid var(--borde); padding-bottom:4px; }
+  /* v1.403: la clasificacion por descripcion (Especialidad / Otra Esp. diseno / BIM), sus totales y el respaldo de los cuadros */
+  .pDescFila { display:grid; grid-template-columns:minmax(0,1fr) repeat(3,64px); align-items:center; gap:2px; }
+  .pDescFila > .pCk { display:flex; justify-content:center; align-items:center; align-self:stretch; cursor:pointer; border-radius:6px; }
+  .pDescFila > .pCk:hover { background:rgba(44,196,214,.10); }
+  .pDescFila > .pCk input { width:17px; height:17px; margin:0; cursor:pointer; }
+  .pDescFila > .pCk input:disabled { cursor:not-allowed; }
+  .pCk[data-o="e"] input { accent-color:#3b7dd8; } .pCk[data-o="o"] input { accent-color:#7a5cc4; } .pCk[data-o="b"] input { accent-color:#1aa39a; }
+  .pClCab { font-size:10.5px; color:var(--suave); font-weight:600; text-align:center; line-height:1.15; padding:2px 0 4px; border-bottom:1px solid var(--borde); overflow:hidden; scrollbar-gutter:stable; }
+  .pClCab > span:first-child { text-align:left; padding-left:9px; }
+  #pDescLista { scrollbar-gutter:stable; }
+  .pClKpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin:0 0 4px; }
+  .pClKpi { display:flex; flex-direction:column; align-items:flex-start; text-align:left; padding:5px 8px; border-radius:9px; background:#f7fafc; border-left:4px solid var(--borde); min-width:0; }
+  .pClKpi span { font-size:11px; font-weight:600; color:var(--suave); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+  .pClKpi b { font-size:18px; line-height:1.2; } .pClKpi small { font-size:10.5px; color:var(--suave); }
+  .pClKpi[data-o="e"] { border-left-color:#3b7dd8; } .pClKpi[data-o="o"] { border-left-color:#7a5cc4; } .pClKpi[data-o="b"] { border-left-color:#1aa39a; } .pClKpi[data-o="sin"] { border-left-color:#e8b04a; }
+  .pClKpi.on { outline:2px solid var(--acento); }
+  :root[data-tema="oscuro"] .pClKpi { background:#0f2735; }
+  .pClNotas { font-size:11px; color:var(--suave); margin:0 0 4px; }
+  .pClEstado { font-size:12px; margin:2px 0 8px; color:var(--suave); }
+  .pClEstado .bien { color:var(--ok); } .pClEstado .mal { color:var(--mal); } .pClEstado div.mal { margin-top:3px; }
+  .pClEstado button, .pClVer button { padding:2px 8px; font-size:12px; }
+  .pClVer { font-size:12px; color:var(--suave); margin:0 0 6px; }
+  .pClMas { font-size:12px; color:var(--suave); padding:8px 6px; border-top:1px dashed var(--borde); margin-top:4px; } .pClMas button { padding:2px 8px; font-size:12px; }
+  .pExpBarra { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:12px; font-size:12px; color:var(--suave); }
+  .pExpBarra button { padding:4px 10px; font-size:12px; }
+  /* v1.418: la pantalla inicial: tarjetas de proyectos por tipologia */
+  .pPortCab { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 8px; } .pPortCab input { min-width:220px; } .pPortCab .hint { color:var(--suave); font-size:12px; }
+  .pPortCab #pPortVer { background:var(--acento); color:#fff; border-color:var(--acento); } .pPortCab #pPortVer:disabled { opacity:.45; cursor:not-allowed; }
+  .pPortGrupos { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; }
+  .pPortGrupo .gcab { display:flex; align-items:center; gap:8px; padding:4px 2px; } .pPortGrupo .gcab .gli { width:18px; height:18px; fill:none; stroke:var(--acento); stroke-width:1.6; } .pPortGrupo .gcab .cta { color:var(--suave); font-size:12px; }
+  .pCards { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:6px; }
+  .pCard { border:1px solid var(--borde); border-radius:10px; padding:7px 9px; cursor:pointer; } .pCard:hover { border-color:var(--acento); } .pCard.on { border-color:var(--acento); background:#e7f6f9; box-shadow:0 0 0 1px var(--acento) inset; }
+  .pCard.sin { opacity:.6; } .pCard .n { font-size:12.5px; line-height:1.25; } .pCard .d { color:var(--suave); font-size:11px; margin-top:2px; }
+  .pCard .cod { color:var(--suave); font-size:11px; } .pCard .nube { font-size:10px; border:1px solid var(--borde); border-radius:8px; padding:0 5px; color:var(--suave); }
+  :root[data-tema="oscuro"] .pCard.on { background:#0f3440; }
+  #pListaCaja { display:none; }
+  /* v1.420: nada ensancha la pagina: lo que no cabe (una tabla ancha, un grafico) se desplaza dentro de su propia caja */
+  #pTablero, #pTablero .caja, #pTabCont, #pFormaDentro, #pTabGrafCasa, #pRep, #pRep .zona { min-width:0; max-width:100%; }
+  #pTabGraf .caja, #pPortRep > div, #pRep .pRechAbajo > div, .pPersonas > div, #pTabGraf table { max-width:100%; }
+  #pTabGraf .caja, #pPortRep > div, .pPersonas > div, #pRep #pCajetines .pCajRejilla > div { overflow-x:auto; }
+  #pTabGraf .graf, #pRep #pPortRep { grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); align-items:start; }   /* cada caja con su alto (una lista larga no estira las donas de al lado) */
+  /* v1.448: «Aconex y flujos de revision»: «Meses» y «Buscar» (como en el registro) y las celdas de la tabla que eligen */
+  #pTabGraf .pAxfBar { grid-column:1/-1; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .pAxMes { position:relative; } .pAxMes summary { list-style:none; cursor:pointer; border:1px solid var(--borde); border-radius:7px; padding:5px 9px; font-size:12.5px; background:var(--caja); white-space:nowrap; }
+  .pAxMesOp { position:absolute; z-index:25; top:100%; left:0; min-width:220px; max-height:320px; overflow:auto; background:var(--caja); border:1px solid var(--borde); border-radius:8px; padding:8px; box-shadow:0 10px 30px rgba(0,0,0,.3); }
+  .pAxMesOp label { display:block; font-size:12.5px; padding:2px 0; white-space:nowrap; } #pAxfQ { min-width:300px; }
+  table.pAxf td.pAxC { cursor:pointer; } table.pAxf td.pAxC:hover, table.pAxf td.pAxC.on { outline:2px solid var(--acento); outline-offset:-2px; }
+  .pCards { grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); }   /* v1.418: los proyectos ya no van al lateral (estan por tipologia en la pantalla inicial) */
+  /* v1.422: el respaldo del analisis (junto a su fecha) y el aviso de conexion (abajo a la derecha, sin tapar el tablero) */
+  .chip.pResp { margin:0; padding:3px 12px; font-size:11.5px; white-space:normal; max-width:100%; }
+  .chip.pResp-ok { border-color:#2e9e6a; color:#1d7a50; } .chip.pResp-va { border-color:#d9a13b; } .chip.pResp-mal { border-color:#d15b5b; color:#b03a3a; }
+  :root[data-tema="oscuro"] .chip.pResp-ok { color:#6fd3a3; } :root[data-tema="oscuro"] .chip.pResp-mal { color:#f08a8a; }
+  #pAvisoConexion { position:fixed; right:16px; bottom:16px; z-index:60; max-width:min(440px, calc(100vw - 32px)); display:flex; gap:10px; align-items:flex-start;
+    background:var(--caja); color:var(--texto); border:1px solid #d9a13b; border-radius:10px; padding:9px 10px 9px 12px; font-size:12.5px; box-shadow:0 8px 24px rgba(0,0,0,.18); }
+  #pAvisoConexion button { padding:0 7px; font-size:12px; flex:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Proyectos DEO - Estudios <span class="sub" id="pSub"></span></h1>
+  <span id="pMsg" class="sub" style="max-width:520px;text-align:right"></span>
+  <button id="pGestion" style="display:none;background:var(--acento);color:#fff;border-color:var(--acento);font-weight:600" title="Estado de cada proyecto con evidencia, lo que le toca a ANIN, el registro contractual NEC, las alertas propuestas, los tableros y el informe semanal (administrador y miembros)">Gesti&oacute;n del portafolio</button><!-- v1.435 -->
+  <button id="pGenerar" style="display:none" title="Elige que informacion y de que proyectos (solo con sesion de miembro o administrador)">Tomar instantanea ahora</button><!-- v1.417: ya no se muestra -->
+  <button id="pPreBtn" style="display:none" title="Volver a la pre portada (mapa y proyectos del visor)">Pre portada</button><!-- v1.357; v1.417: ya no se muestra -->
+  <button id="pEnlaces" style="display:none" title="Crear, copiar y revocar enlaces para compartir el portal (solo administrador)">Compartir por enlace</button><!-- v1.354 -->
+  <button id="pAuto" style="display:none" title="Dos horas al dia, los proyectos que elijas: el portal corre 'Actualizar analisis' solo (solo administrador)">Actualizaci&oacute;n autom&aacute;tica</button><!-- v1.416 -->
+  <button id="pTema" title="Cambiar entre modo claro y modo oscuro (se recuerda)">Modo oscuro</button>
+  <button id="pActualizar" style="display:none" title="Vuelve a leer las instantaneas (tambien se hace solo cada 5 minutos; solo administrador)">Actualizar</button><!-- v1.416: solo administrador -->
+  <button id="pModelos" title="Modelos DEO - Estudios: los parametros de los modelos BIM, sin abrirlos">Modelos</button><!-- v1.359 -->
+  <button id="pVisor" title="Pide iniciar sesion si no la tienes">Ir al visor</button>
+  <button id="pVolver">Volver</button>
+</header>
+<main>
+  <section>
+    <div class="caja" id="mapa"><h2><span>Ubicacion</span><button class="zoom" id="pIzqOcultar" title="Minimizar este panel (los graficos ganan el ancho)">&#10216;</button></h2></div>
+    <div class="caja" id="pListaCaja" style="margin-top:16px"><h2>Proyectos <span id="pFiltro" class="sub"></span></h2><!-- v1.418: oculta (la lista sigue para el codigo); las tarjetas van en la pantalla inicial -->
+      <input id="pBusca" placeholder="Buscar proyecto..." style="width:100%;margin-bottom:8px">
+      <div id="pLista"></div></div>
+  </section>
+  <section id="pTablero"><div class="caja vacio">Cargando...</div></section>
+  <section id="pForma" style="display:none"></section><!-- v1.348: Documentacion en Forma EN VIVO, con el reporte del visor -->
+</main>
+<button id="pIzqMostrar" title="Mostrar el mapa">Mapa &#10217;</button><!-- v1.352 -->
+<script src="js/portal-comun.js?v=547"></script><!-- v1.357: tipologia y simbolos de la portada del visor -->
+<script src="js/mapa-peru-datos.js?v=547"></script>
+<script src="js/portada-mapa.js?v=547"></script>
+<script src="js/portal.js?v=547"></script>
+<script src="js/relacion-incidencias.js?v=547"></script><!-- v1.408: pestaña "Relación de incidencias" del reporte -->
+<script src="js/uso-licencias.js?v=547"></script><!-- v1.389: el latido del uso de licencias -->
+<script>/* v1.435: la gestion del portafolio (informacion interna de ANIN); v1.452: tambien en la vista compartida (el enlace que incluye «Aconex», en solo lectura: los datos los da el servidor) */
+(function () { ['js/gestion-comun.js?v=547', 'js/gestion-portafolio.js?v=547'].forEach(function (s) { var e = document.createElement('script'); e.src = s; e.async = false; document.body.appendChild(e); }); })();</script>
+</body>
+</html>
