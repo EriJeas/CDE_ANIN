@@ -1,0 +1,124 @@
+v1.482 — SOLO LOS ARCHIVOS QUE CAMBIAN respecto a la v1.481 (si aun no subiste la v1.481, sube primero su ZIP).
+Cambia solo el visor: public/js/analisis-interferencias.js, public/js/analisis-interferencias-informe.js y public/js/tablero-html.js.
+Lo demas solo cambia el token. Commit, despliegue y Ctrl+F5 (?v=548).
+
+v1.482 — INTERFERENCIAS INTEGRALES: «QUITAR DEL RESULTADO» (TAMBIEN EN EL HTML) Y BUSCADOR QUE DICE DONDE ENCONTRO.
+  - Interferencias integrales -> Resultado -> tarjeta «Quitar del resultado» (junto a los graficos): un texto saca del
+    resultado las interferencias cuyo nombre, familia o tipo (de cualquiera de los dos elementos) lo contiene. No vuelve
+    a analizar. Vale para cifras, matriz, graficos, lista, Excel, HTML y PDF.
+  - El HTML exportado sale sin lo quitado, lo dice en su cabecera y trae la misma tarjeta para quitar mas.
+  - Lista de interferencias: cada elemento dice tambien su tipo; al buscar, lo encontrado sale resaltado y, si esta en
+    el modelo o en el nivel, la fila lo muestra.
+
+  Detalle en CAMBIOS-v1.482.md.
+  Verificacion: node verifica-v1.383.js (incluye pruebas-v482.js)
+  (las demas baterias solo cambian el token, 547 -> 548)
+
+Archivos (102):
+  CAMBIOS-v1.482.md
+  LEEME-COMO-SUBIR.txt
+  pruebas-v331.js
+  pruebas-v360.js
+  pruebas-v381.js
+  pruebas-v383.js
+  pruebas-v384.js
+  pruebas-v385.js
+  pruebas-v386.js
+  pruebas-v387.js
+  pruebas-v388.js
+  pruebas-v389.js
+  pruebas-v390.js
+  pruebas-v391.js
+  pruebas-v392.js
+  pruebas-v393.js
+  pruebas-v394.js
+  pruebas-v395.js
+  pruebas-v396.js
+  pruebas-v397.js
+  pruebas-v398.js
+  pruebas-v399.js
+  pruebas-v400.js
+  pruebas-v401.js
+  pruebas-v402.js
+  pruebas-v403.js
+  pruebas-v405.js
+  pruebas-v406.js
+  pruebas-v408.js
+  pruebas-v410.js
+  pruebas-v411.js
+  pruebas-v412.js
+  pruebas-v413.js
+  pruebas-v414.js
+  pruebas-v415.js
+  pruebas-v417.js
+  pruebas-v418.js
+  pruebas-v419.js
+  pruebas-v421.js
+  pruebas-v422.js
+  pruebas-v423.js
+  pruebas-v424.js
+  pruebas-v425.js
+  pruebas-v426.js
+  pruebas-v427.js
+  pruebas-v428.js
+  pruebas-v429.js
+  pruebas-v430.js
+  pruebas-v431.js
+  pruebas-v440.js
+  pruebas-v441.js
+  pruebas-v444.js
+  pruebas-v445.js
+  pruebas-v446.js
+  pruebas-v447.js
+  pruebas-v448.js
+  pruebas-v449.js
+  pruebas-v450.js
+  pruebas-v451.js
+  pruebas-v452.js
+  pruebas-v453.js
+  pruebas-v454.js
+  pruebas-v455.js
+  pruebas-v456.js
+  pruebas-v457.js
+  pruebas-v458.js
+  pruebas-v459.js
+  pruebas-v460.js
+  pruebas-v461.js
+  pruebas-v462.js
+  pruebas-v463.js
+  pruebas-v464.js
+  pruebas-v473.js
+  pruebas-v476.js
+  pruebas-v477.js
+  pruebas-v478.js
+  pruebas-v479.js
+  pruebas-v480.js
+  pruebas-v481.js
+  pruebas-v482.js
+  public/acceso.html
+  public/avance.html
+  public/calidad.html
+  public/capacidad.html
+  public/conformidad.html
+  public/index.html
+  public/js/analisis-interferencias-informe.js
+  public/js/analisis-interferencias.js
+  public/js/gestion-portafolio.js
+  public/js/interfaz-nueva.js
+  public/js/relacion-incidencias.js
+  public/js/tablero-html.js
+  public/modelos.html
+  public/nats.html
+  public/opciones.html
+  public/portal.html
+  verifica-v1.378.js
+  verifica-v1.379.js
+  verifica-v1.380.js
+  verifica-v1.381.js
+  verifica-v1.382.js
+  verifica-v1.383.js
+
+
+ESTA VERSION VA EN DOS RONDAS porque cambia mas de 100 archivos (GitHub admite 100 por ronda):
+  1.o  v1.482-solo-cambios-parte-1.zip  -> todo lo que el visor y el servidor necesitan. Con esta ronda ya funciona.
+  2.o  v1.482-solo-cambios-parte-2.zip  -> solo baterias de prueba (pruebas-*.js); no afectan al visor desplegado.

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta name="copyright" content="© 2026 Erick Jeashon Torres López. Todos los derechos reservados.">
+<meta name="author" content="Erick Jeashon Torres López">
+<meta charset="utf-8">
+<title>Avance reportado por Especialista BIM — Visor BIM ANIN</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{--fondo:#0d1117;--panel:#161b22;--linea:#2a3038;--texto:#d8dee6;
+        --etiqueta:#8b98a5;--acento:#3aa5b8;--aviso:#e0a34a}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--fondo);color:var(--texto);display:flex;
+       flex-direction:column;font:13px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:14px;padding:12px 18px;
+         background:var(--panel);border-bottom:1px solid var(--linea);flex:none}
+  h1{font-size:15px;margin:0;letter-spacing:.02em}
+  .chip{font-size:11px;color:var(--etiqueta)}
+  header .der{margin-left:auto;display:flex;gap:10px;align-items:center}
+  header a{color:var(--acento);text-decoration:none;font-size:12px}
+  button{background:var(--panel);color:var(--texto);border:1px solid var(--linea);
+         border-radius:6px;padding:7px 12px;font-size:12px;cursor:pointer}
+  button:hover{border-color:var(--acento)}
+  button.pri{background:var(--acento);border-color:var(--acento);color:#06222a;font-weight:600}
+  #marco{flex:1;border:0;width:100%;background:#fff}
+  #msg{padding:8px 18px;font-size:11px;color:var(--aviso);flex:none}
+  select{background:var(--fondo);color:var(--texto);border:1px solid var(--linea);
+         border-radius:6px;padding:5px 8px;font-size:12px;max-width:320px}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>Avance reportado por Especialista BIM</h1>
+  <select id="selProy" title="De que proyecto es el avance que estas viendo"></select>
+  <span class="chip" id="chipMeta"></span>
+  <div class="der">
+    <button id="btnPublicar" class="pri hidden">Publicar este avance</button>
+    <button id="btnBorrar" class="hidden" style="border-color:#d66a5e;color:#d66a5e">Borrar lo publicado</button>
+    <a href="/opciones.html" id="salir">&larr; Volver a las opciones</a>
+  </div>
+</header>
+<div id="msg"></div>
+<iframe id="marco" title="Tablero de seguimiento BIM"></iframe>
+
+<script>
+/*
+ * AVANCE PUBLICADO, SIN PASAR POR AUTODESK FORMA.
+ *
+ * El tablero (dashboard/seguimiento.html) es el mismo archivo de siempre y no
+ * se toca: guarda TODO en el almacenamiento local del navegador, bajo una unica
+ * clave. Por eso esta pagina hace de puente, igual que ya hacia el visor:
+ * coloca ahi el avance publicado del proyecto elegido, abre el tablero, y al
+ * salir devuelve el almacenamiento a como estaba.
+ *
+ * EL TABLERO SE ABRE YA. La version anterior exigia elegir proyecto ANTES de
+ * ver nada, y en un despliegue limpio no hay proyectos publicados: la pantalla
+ * se quedaba pidiendo un nombre y no se llegaba nunca al tablero. Ahora el
+ * tablero aparece al entrar y el proyecto se elige arriba, con el contenido ya
+ * delante.
+ */
+const $ = id => document.getElementById(id);
+const DASH_KEY = 'seguimiento_bim_v3';
+const SIN = '__sin__';
+let respaldo = null, puedoPublicar = false, soyAdmin = false, proyecto = '';
+
+function devuelveAlmacen() {
+  try {
+    if (respaldo === null) localStorage.removeItem(DASH_KEY);
+    else localStorage.setItem(DASH_KEY, respaldo);
+  } catch (e) {}
+}
+window.addEventListener('pagehide', devuelveAlmacen);
+$('salir').addEventListener('click', devuelveAlmacen);
+
+/** Deja en el almacenamiento el avance del proyecto y recarga el tablero. */
+async function muestra(proy) {
+  proyecto = proy;
+  let info = {};
+  if (proy && proy !== SIN) {
+    try {
+      const r = await fetch('/api/avance/' + encodeURIComponent(proy));
+      if (r.status === 401) { location.href = '/acceso'; return; }
+      info = await r.json();
+    } catch (e) { $('msg').textContent = 'No se pudo consultar el servidor.'; }
+  }
+  try {
+    if (info && info.datos) localStorage.setItem(DASH_KEY, info.datos);
+    else localStorage.removeItem(DASH_KEY);
+  } catch (e) {}
+
+  $('chipMeta').textContent = info && info.fecha
+    ? 'Publicado el ' + new Date(info.fecha).toLocaleString('es-PE') +
+      (info.autor ? ' por ' + info.autor : '')
+    : (proy && proy !== SIN ? 'Sin avance publicado todavia para este proyecto'
+                            : 'Tablero en blanco: carga tus datos y publicalos');
+
+  $('btnPublicar').classList.toggle('hidden', !puedoPublicar || !proyecto || proyecto === SIN);
+  // El administrador puede retirar un avance publicado por error.
+  $('btnBorrar').classList.toggle('hidden', !soyAdmin || !proyecto || proyecto === SIN || !(info && info.datos));
+  // Recargar el marco DESPUES de tocar el almacenamiento: el tablero lo lee al abrirse.
+  $('marco').src = 'dashboard/seguimiento.html?t=' + Date.now();
+}
+
+async function arranca() {
+  respaldo = localStorage.getItem(DASH_KEY);
+  try {
+    const q = await (await fetch('/api/acceso/quien')).json();
+    puedoPublicar = !!(q && q.editor);
+    soyAdmin = !!(q && q.admin);
+  } catch (e) {}
+
+  let publicados = [];
+  try {
+    const d = await (await fetch('/api/publicados?tipo=avance')).json();
+    publicados = (d && d.proyectos) || [];
+  } catch (e) {}
+
+  const pedido = new URLSearchParams(location.search).get('proyecto') || '';
+  const sel = $('selProy');
+  sel.innerHTML =
+    publicados.map(p => '<option value="' + p.replace(/"/g, '&quot;') + '">' + p + '</option>').join('') +
+    '<option value="' + SIN + '">(tablero en blanco, sin proyecto)</option>' +
+    (puedoPublicar ? '<option value="__nuevo__">+ Publicar para un proyecto nuevo...</option>' : '');
+
+  const inicial = pedido || publicados[0] || SIN;
+  sel.value = inicial;
+  await muestra(inicial);
+
+  sel.onchange = async () => {
+    if (sel.value === '__nuevo__') {
+      const nom = prompt('Nombre del proyecto para el que vas a publicar:', '');
+      if (!nom || !nom.trim()) { sel.value = proyecto; return; }
+      const n = nom.trim();
+      const o = document.createElement('option');
+      o.value = n; o.textContent = n;
+      sel.insertBefore(o, sel.firstChild);
+      sel.value = n;
+    }
+    await muestra(sel.value);
+  };
+}
+
+/*
+ * Publicar = tomar lo que el tablero tenga AHORA en el almacenamiento y
+ * mandarlo al servidor, que anota quien y cuando.
+ */
+$('btnPublicar').onclick = async () => {
+  let datos = null;
+  try { datos = localStorage.getItem(DASH_KEY); } catch (e) {}
+  if (!datos) {
+    $('msg').textContent = 'El tablero esta vacio: carga tus datos antes de publicar.';
+    return;
+  }
+  if (!confirm('Se publica el avance de "' + proyecto + '".\n\n' +
+               'Lo que haya ahora en el tablero pasa a ser lo que vean los demas.')) return;
+  $('msg').textContent = 'Publicando...';
+  try {
+    const r = await fetch('/api/avance/' + encodeURIComponent(proyecto), {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ datos }),
+    });
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      $('msg').textContent = d.error === 'solo-lectura'
+        ? 'Tu cuenta es de solo lectura: no puede publicar.'
+        : 'No se pudo publicar (' + r.status + ').';
+      return;
+    }
+    $('msg').textContent = 'Avance publicado. Los demas ya lo ven.';
+    $('chipMeta').textContent = 'Publicado el ' + new Date().toLocaleString('es-PE');
+  } catch (e) {
+    $('msg').textContent = 'No se pudo publicar: sin conexion con el servidor.';
+  }
+};
+
+$('btnBorrar').onclick = async () => {
+  if (!proyecto || proyecto === SIN) return;
+  if (!confirm('Borrar el avance publicado de "' + proyecto + '"?\n\nNo se puede deshacer.')) return;
+  const r = await fetch('/api/avance/' + encodeURIComponent(proyecto), { method: 'DELETE' });
+  if (!r.ok) { $('msg').textContent = 'No se pudo borrar.'; return; }
+  $('msg').textContent = 'Avance retirado.';
+  location.href = '/avance.html';
+};
+
+arranca();
+</script>
+<div class="vb-autoria" style="position:fixed;right:14px;bottom:8px;font-size:10px;letter-spacing:.02em;color:#8FA2B6;opacity:.75;pointer-events:none;user-select:none;z-index:99999;white-space:nowrap">Desarrollo y propiedad de Erick Torres</div>
+<script src="js/anticaptura.js?v=548"></script>   <!-- v1.284: proteccion contra capturas -->
+</body>
+</html>
